@@ -32,9 +32,9 @@ interface Vec2 {
 
 // ---- animation -----------------------------------------------------------
 
-/** An animation: a strip of pictures shown one after another. `sprite.ani` and `sprite.texture` read back one. */
+/** The animated texture returned by `sprite.texture`. */
 declare class Ani {
-  /** The animation's name, as given to addAni() or the texture catalog. */
+  /** The name of the active texture. */
   name: string;
   /** How many pictures (frames) the animation has. */
   frameCount: number;
@@ -92,7 +92,7 @@ declare class StillTexture {
   toString(): string;
 }
 
-/** A sprite's animations by name, filled in by addAni(). */
+/** @hidden Compatibility type for per-sprite animation registries. */
 declare class Anis {
   /** One animation, by the name it was added under. */
   [name: string]: Ani;
@@ -207,7 +207,7 @@ declare class Sprite {
   // debug: draws the collider outline (not the art) in lime.
   /** True draws the collider's outline, to see what really touches. */
   debug: boolean;
-  /** The animation playing now, or null. */
+  /** @hidden Compatibility property. Use `sprite.texture`. */
   ani: Ani | null;
   /** Still art: an emoji / short text ('🧍'), an image URL, or a ready <img> / <canvas>.
    *  null or '' goes back to the colored shape. Art that fails to load falls
@@ -217,17 +217,12 @@ declare class Sprite {
   /**
    * Named art from the texture catalog, e.g. `sprite.texture = 'coin'`.
    *
-   * Reads back as the texture itself: `sprite.texture.name` is 'coin', and an
-   * animated one is controlled here too (`.frameDelay`, `.frame`, `.loop`,
-   * `.frameCount`; it is the same object as `sprite.ani`). null when the
-   * sprite has no texture. An animation made with `addAni()` counts too:
-   * `sprite.texture` is the one showing, and `sprite.texture = 'run'`
-   * switches to the sprite's own animation 'run' like `changeAni('run')`.
-   * Setting the name it already shows does nothing
-   * (no restart); a different name starts at its first picture. Setting it clears
-   * `.image` and `.ani`, and setting either of those clears this. An
-   * unknown name warns and leaves the sprite as it was. Drawn with image
-   * smoothing off, so pixel art stays crisp when scaled.
+   * Reads back as the texture object, or null when no texture is showing.
+   * Use `sprite.texture.name` to check its name and `sprite.texture.frameDelay`,
+   * `sprite.texture.frame` and `sprite.texture.loop` to control playback.
+   * Assigning the same name keeps the current frame. A different name starts
+   * at frame 0. Assigning a texture clears the sprite's image. An unknown
+   * name warns and leaves the sprite as it was.
    *
    * Names come from `textureNames()`: the built-in catalog plus anything
    * `saveTexture()` has stored. A saved name wins over a built-in one.
@@ -236,13 +231,12 @@ declare class Sprite {
   set texture(name: string | Ani | StillTexture | null);
   /** A picture that repeats at its natural size inside the sprite's shape
    *  (anchored top-left) instead of stretching. For ground, walls and
-   *  platforms. Any `image` / `texture` / `ani` draws instead. null clears it. */
+   *  platforms. An active image or texture takes precedence. Assign null to clear the pattern. */
   pattern: string | HTMLImageElement | HTMLCanvasElement | ImageBitmap | null;
 
-  /** `sheet` is a picture's path or the name of a texture (a drawn animation brings its
-   *  own frames and durations; a count given here overrides them). */
+  /** @hidden Compatibility method. Save a named texture with `saveTexture()`. */
   addAni(name: string, sheet: string, frameCount?: number): Ani;
-  /** Switches to an animation added with addAni(); an unknown name warns and changes nothing. */
+  /** @hidden Compatibility method. Assign the texture name to `sprite.texture`. */
   changeAni(name: string): void;
   /** A new sprite that looks and behaves like this one: size, shape, colour,
    *  outline, art, layer, rotation and physics settings, in the same groups.
@@ -1344,7 +1338,7 @@ declare function hasTexture(name: string): boolean;
  * the page running the game sets the total).
  *
  * Pass `{ frames: n }` and `dataUrl` is read as a horizontal strip of n
- * equal frames — `sprite.texture = name` then animates it, no addAni needed.
+ * equal frames. Assign the name to `sprite.texture` to play it.
  * `frameDelay` is game frames per animation frame (default 4); `delays` holds
  * each frame for its own number of game frames.
  *

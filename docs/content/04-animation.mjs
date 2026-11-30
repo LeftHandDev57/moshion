@@ -12,7 +12,7 @@ export default {
 
 If the string has no dot in it, moSHion treats it as an emoji: sprite.image = '🧍' draws that emoji character centered on the sprite at the sprite's height as the font size. This is a quick way to get a visible character without loading assets.
 
-Setting .image clears any active animation (sprite.texture), and vice versa — they're mutually exclusive.`,
+Assigning sprite.image clears the active texture. Assigning a texture clears sprite.image.`,
       code: `let player;
 
 function setup() {
@@ -43,9 +43,9 @@ function draw() {
 
 A string with no dot in it is not a path but an emoji placeholder: sprite.image = '🦄' draws the character itself, sized to the sprite, no file needed. The two forms are mutually exclusive — setting one clears the other.
 
-Reading sprite.image gives back what you set. Setting it also clears any animation, the same way .ani and .image already clear each other: a sprite is either a colored shape, a picture, or an animation, never two at once.
+Reading sprite.image gives back what you set. Setting it clears any active texture.
 
-For a strip of frames, addAni(name, sheetUrl, frameCount) still slices a horizontal strip into an animation — see the animation section. A single still image is the one-frame case: draw it once, save it as one frame, or just use .image.
+To animate a horizontal strip of frames, save it as a named texture with saveTexture(name, dataUrl, { frames: frameCount }). Then assign the name to sprite.texture.
 
 Images stretch to the sprite's w/h, whatever their natural pixel size. Pixel art scales up and stays crisp only if the browser is told not to smooth it; this engine smooths, so prefer art at (or near) the size you will display it — assets/star.webp at 270x264 on a 40x40 sprite will look soft rather than blocky.`,
       code: `let player, stars;
@@ -91,15 +91,15 @@ function draw() {
 
 Call textureNames() to print the list from inside a sketch, and hasTexture('coin') to check one name. A name that does not exist warns in the console and suggests near matches rather than failing silently, so a typo tells you what it was.
 
-Names ending in Walk, Fly, Swim or Crawl are animated sprite sheets, and so are runner (a 6-frame run cycle) and runnerJump. Assigning one plays it with no addAni call. To switch between standing and walking, set the name for what the player is doing, every frame if you like: player.texture = 'playerWalk' while it moves, and player.texture = 'player' when it stops. The walk keeps playing, because setting the name a sprite already shows changes nothing (more on that below).
+Names ending in Walk, Fly, Swim or Crawl are animated sprite sheets, and so are runner (a 6-frame run cycle) and runnerJump. Assigning one starts the animation. To switch between standing and walking, set the name for what the player is doing, every frame if you like: player.texture = 'playerWalk' while it moves, and player.texture = 'player' when it stops. The walk keeps playing, because setting the name a sprite already shows changes nothing (more on that below).
 
-Reading sprite.texture gives back the texture itself. Its name is sprite.texture.name, so ask if (s.texture.name === 'coin'). An animated texture is controlled through the same name: sprite.texture.frameDelay is the speed (game frames per picture, lower is faster), sprite.texture.frame is the picture showing now, sprite.texture.loop = false plays it once and stops on the last picture (sprite.texture.loop = 3 plays it three times), and sprite.texture.frameCount says how many pictures it has. A sprite with no texture reads back null. An animation made with addAni() counts too: after addAni, sprite.texture is the animation showing, and sprite.texture = 'run' switches to the sprite's own animation called 'run', like changeAni('run'). Setting .texture clears .image and .ani, exactly the way those two already clear each other.
+Reading sprite.texture gives back the texture itself. Read sprite.texture.name to check which texture is showing. An animated texture is controlled through the same name: sprite.texture.frameDelay is the speed (game frames per picture, lower is faster), sprite.texture.frame is the picture showing now, sprite.texture.loop = false plays it once and stops on the last picture (sprite.texture.loop = 3 plays it three times), and sprite.texture.frameCount says how many pictures it has. A sprite with no texture reads back null. Assigning a texture clears sprite.image.
 
 Setting the texture a sprite already shows does nothing, so door.texture = 'openDoor' inside update() keeps the animation playing instead of starting it over every frame. Setting a different name starts that one at its first picture. To play the same one again from the start, set sprite.texture.frame = 0. A group takes it too: coins.texture = 'coin' dresses every coin that exists and every one you spawn later.
 
 Textures draw with smoothing turned off, so a 21x21 texture stretched across a 50x50 sprite stays blocky instead of blurring. A plain .image still smooths. Textures are square, so give the sprite a roughly square shape; a very tall or wide sprite stretches the picture.
 
-In code, saveTexture('myGuy', dataUrl) stores a data: URL under a name, and from then on sprite.texture = 'myGuy' finds it. A saved name beats a built-in one, so saving 'coin' replaces the built-in coin. Pass { frames: 4 } as a third argument and the picture is read as a horizontal strip of 4 frames, which sprite.texture = 'myGuy' then plays without an addAni call. deleteTexture('myGuy') forgets it. Keep saved art small: each saved picture can be up to 64 KB, and the page running the game sets how much they may take up together.
+In code, saveTexture('myGuy', dataUrl) stores a data: URL under a name, and from then on sprite.texture = 'myGuy' finds it. A saved name beats a built-in one, so saving 'coin' replaces the built-in coin. Pass { frames: 4 } as a third argument and the picture is read as a horizontal strip of 4 frames, which sprite.texture = 'myGuy' then plays. deleteTexture('myGuy') forgets it. Keep saved art small: each saved picture can be up to 64 KB, and the page running the game sets how much they may take up together.
 
 Most of the built-in art is Kenney's "Platformer Art: Pixel Redux" pack, released under CC0 — public domain, free for classroom and commercial use alike. runner and runnerJump are original to moSHion.`,
       code: `let player, coins;
@@ -231,43 +231,35 @@ function draw() {
     },
     {
       id: 'add-ani',
-      title: "addAni and changeAni",
-      body: `moSHion supports minimal sprite-sheet animation. sprite.addAni(name, sheetUrl, frameCount) loads a horizontal frame strip from an image URL and registers it under the given name. The first addAni call auto-activates that animation.
+      title: "Switching and controlling animations",
+      body: `Assign a texture name to choose what the sprite shows. In the example, bat.texture = 'batFly' plays the flying animation when you hold the right arrow. Releasing the key sets bat.texture = 'bat' to show the resting pose. Both names come from the built-in texture catalog.
 
-sprite.changeAni(name) switches to a previously registered animation. If the name isn't found, nothing changes, and the console says so once, listing the names the sprite does have — a misspelt name otherwise looks just like a frozen sprite.
+A different name starts at frame 0. Assigning the same name again keeps the current frame and playback settings, so you can choose the texture in update() on every game frame.
 
-frameDelay controls how many game frames each animation frame is held for (default 4). Set it on the animation addAni returns, or on sprite.texture.frameDelay: after addAni, sprite.texture is the animation showing, and sprite.texture = 'fly' switches to the sprite's own animation called 'fly', the same as changeAni('fly'). (sprite.ani is an older name for the same thing and still works.)
+Set sprite.texture.frameDelay to choose how many game frames each picture holds. The default is 4. A texture with individual frame lengths uses sprite.texture.frameDelays for its timing. Set playback options after you select the texture they apply to.
 
-loop is true by default, so an animation repeats forever. Set sprite.texture.loop = false to play it once and stop on the last frame, like a door that opens and stays open. Set sprite.texture.loop to a number to play it that many times, so sprite.texture.loop = 3 plays three times and then stays on the last frame. Set sprite.texture.frame = 0 to play it again (the count starts over). To freeze an animation on the picture showing, call sprite.texture.pause(), and sprite.texture.play() carries on from there. sprite.texture.paused is true while it is frozen.
+sprite.texture.loop is true by default. Set it to false to play once and stop on the last frame, or set it to a number such as 3 to play three times. Set sprite.texture.frame = 0 to replay from the beginning. Use sprite.texture.pause() to freeze the current frame and sprite.texture.play() to carry on. Read sprite.texture.paused to check whether playback is paused.
 
-sprite.texture.frame is the frame showing, starting at 0. Set it to jump: sprite.texture.frame = 2 shows the third frame from the start of its time on screen, and -1 is the last frame. sprite.texture.tick is how many game frames the current frame has been showing; set it after frame to start part-way through a frame that lasts more than one (sprite.texture.frame = 1; sprite.texture.tick = 1; is the second game frame of frame 1).
-
-Setting sprite.image clears any active animation, and vice versa — they're mutually exclusive.`,
-      code: `let ghost;
+Set sprite.texture.frame = 2 to jump to the third picture or use -1 for the last picture. Each jump starts that picture at the beginning of its hold. Set sprite.texture.tick afterward to skip ahead within that hold. For example, setting frame to 1 and tick to 1 starts on the second game frame of the second picture.`,
+      code: `let bat;
 
 function setup() {
   new Canvas(400, 400);
-
-  ghost = new Sprite(200, 200, 80, 80);
-  ghost.collider = 'none';
-
-  // Two frame strips that ship with moSHion.
-  // 'idle' is the first addAni, so it starts playing straight away.
-  ghost.addAni('idle', 'assets/ghost_idle.avif', 7);
-  const fly = ghost.addAni('fly', 'assets/ghost_fly.avif', 4);
-  fly.frameDelay = 3; // flap a little faster than the default 4
+  bat = new Sprite(200, 200, 80, 80);
+  bat.collider = 'none';
+  bat.texture = 'bat';
 }
 
 function update() {
-  // hold the right arrow (or D) to fly; let go to hover
   if (kb.pressing('right')) {
-    ghost.x += 2;
-    if (ghost.x > 440) {
-      ghost.x = -40; // wrap back to the left edge
+    bat.texture = 'batFly';
+    bat.texture.frameDelay = 3;
+    bat.x += 2;
+    if (bat.x > 440) {
+      bat.x = -40;
     }
-    ghost.changeAni('fly');
   } else {
-    ghost.changeAni('idle');
+    bat.texture = 'bat';
   }
 }
 
@@ -278,41 +270,33 @@ function draw() {
     {
       id: 'play-once',
       title: "Playing an animation once from a key press",
-      body: `sprite.texture.loop = false makes an animation play through and stop on its last frame. Binding that to a key is the usual next step, and it has one trap: kb.presses(' ') is true on ONE frame only. If the next frame falls through to an else branch that puts the sprite back to its idle art, the animation is overwritten before it can play. The key press worked; the branch behind it reset the sprite.
+      body: `Press Space to spin the coin once, then return it to its resting pose. kb.presses(' ') is true for just one game frame. A flag keeps the spinning texture active on the frames after that key press.
 
-Keep the pose until the animation has finished by remembering that it is playing: start it on the press and set a flag, leave the texture alone while that flag is set and only watch the frame, then clear the flag when the animation reaches its last frame. The next frame goes back to the idle art.
+To start the spin, assign coin.texture = 'coinSpin', set coin.texture.loop = false, and set coin.texture.frame = 0. That last step also restarts a spin if the spinning texture is already showing.
 
-ghost.ani.frame is the picture showing (0 first) and ghost.ani.frameCount is how many there are, so the animation is finished when frame >= frameCount - 1.
-
-To play it again, start it over from the first picture: for an animation made with addAni, set sprite.ani.frame = 0 (the same animation object is reused, so changeAni alone does not restart it). For a named texture, sprite.texture = 'swing' builds a fresh animation each time it switches back, so it restarts by itself; set sprite.texture.loop = false on the line after the assignment, because the new one starts out looping.
-
-Neither version restarts an animation that is already showing: assigning the same art again, or calling changeAni with the name it is already playing, changes nothing. That is deliberate. Without it, a texture set every frame in update() would freeze on its first picture instead of animating.`,
-      code: `let ghost;
-let swinging = false;
+Read coin.texture.frame to find the picture showing and coin.texture.frameCount to find how many pictures there are. The final picture has index frameCount - 1. When the spin reaches that picture, clear the flag. The idle branch can select the resting texture on the next update.`,
+      code: `let coin;
+let spinning = false;
 
 function setup() {
   new Canvas(400, 200);
-
-  ghost = new Sprite(200, 120, 80, 80);
-  ghost.collider = 'none';
-
-  ghost.addAni('idle', 'assets/ghost_idle.avif', 7);
-  const swing = ghost.addAni('swing', 'assets/ghost_fly.avif', 4);
-  swing.loop = false; // play it once, then hold the last picture
+  coin = new Sprite(200, 100, 64, 64);
+  coin.collider = 'none';
+  coin.texture = 'coin';
 }
 
 function update() {
-  if (swinging) {
-    // Leave the art alone until the swing has played through.
-    if (ghost.ani.frame >= ghost.ani.frameCount - 1) {
-      swinging = false;
+  if (spinning) {
+    if (coin.texture.frame === coin.texture.frameCount - 1) {
+      spinning = false;
     }
   } else if (kb.presses(' ')) {
-    ghost.changeAni('swing');
-    ghost.ani.frame = 0; // start it from the first picture
-    swinging = true;
+    coin.texture = 'coinSpin';
+    coin.texture.loop = false;
+    coin.texture.frame = 0;
+    spinning = true;
   } else {
-    ghost.changeAni('idle');
+    coin.texture = 'coin';
   }
 }
 
@@ -356,14 +340,14 @@ function draw() {
     },
     {
       id: 'animation-objects',
-      title: "Animation objects: Ani, StillTexture and Anis",
-      body: `sprite.texture gives you back an object. For a texture that moves it is an Ani, and for a single picture it is a StillTexture. Both have a name, a frame, a frameCount, frameDelay and loop, so you can read them the same way. A still has frameCount 1 and nothing for it to animate.
+      title: "Reading a sprite’s texture",
+      body: `Reading sprite.texture gives you the texture object. Still and animated textures both have a name, frame, frameCount, frameDelay and loop. A still texture has frameCount 1. A sprite without a texture reads back null.
 
 sprite.texture.frameDelays is an optional list with one number per frame, saying how many game frames to hold that frame for. It is null when every frame lasts frameDelay frames.
 
-sprite.texture.spriteSheet is the loaded picture the frames are cut from. Printing a texture shows its name (that is its toString), so text('using ' + sprite.texture) reads using coin. Anis is the type that holds Ani objects by name.
+sprite.texture.spriteSheet is the loaded picture the frames are cut from. Printing a texture shows its name, so text('using ' + sprite.texture) displays using coin when the sprite shows the coin texture.
 
-An Ani also has a few more things to read and use. ani.name is its name. ani.tick counts the game frames the current picture has been showing. ani.pause() freezes it on the picture showing, ani.play() carries on, and ani.paused is true while it is frozen. ani.toString() gives the name as words, and adding a texture to a string does the same thing.
+On an animated texture, sprite.texture.tick counts the game frames that the current picture has been showing. Call sprite.texture.pause() to freeze it and sprite.texture.play() to continue. Read sprite.texture.paused to see whether it is frozen.
 
 In the example, press space to pause or play the spinning coin and watch tick stop counting. The numbers under it are read straight from the texture. A built-in animation has no frameDelays list, so that line reads null.`,
       code: `let coin, still;
@@ -374,11 +358,11 @@ function setup() {
 
   coin = new Sprite(130, 90, 64, 64);
   coin.collider = 'none';
-  coin.texture = 'coinSpin'; // an Ani: several pictures
+  coin.texture = 'coinSpin'; // several pictures
 
   still = new Sprite(270, 90, 64, 64);
   still.collider = 'none';
-  still.texture = 'coin'; // a StillTexture: one picture
+  still.texture = 'coin'; // one picture
 }
 
 function update() {

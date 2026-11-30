@@ -14,7 +14,7 @@
 // page has a title and a body; a page that is not the reference names no other
 // page by number ("page 4"), because numbers move when pages are added.
 //
-// The reference (last section) lists every name in docs/moshion.d.ts with the
+// The reference (last section) lists every name in docs/moshion.d.ts except declarations marked @hidden with the
 // first sentences of its doc comment, one page per object, plus one page of old
 // names (@deprecated) and what to use instead. It is generated, so it cannot
 // drift from the typings: edit the comment in moshion.d.ts, not the output.
@@ -55,13 +55,13 @@ export function parseTypings(text) {
       let m;
       if ((m = /^(?:declare\s+)?(class|interface)\s+([A-Za-z_$][\w$]*)/.exec(t))) {
         block = { name: m[2], kind: m[1], members: [], doc: doc?.text || '' };
-        blocks.push(block);
+        if (!doc?.hidden) blocks.push(block);
       } else if ((m = /^declare\s+function\s+([A-Za-z_$][\w$]*)\s*(<[^>]*>)?\s*\(/.exec(t))) {
         let sig = t;
         while (!balanced(sig) && i + 1 < lines.length) sig += ' ' + lines[++i].trim();
-        add(globals, { name: m[1], kind: 'function', params: [params(sig)], ...docFields(doc) });
+        if (!doc?.hidden) add(globals, { name: m[1], kind: 'function', params: [params(sig)], ...docFields(doc) });
       } else if ((m = /^declare\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(t))) {
-        add(globals, { name: m[1], kind: 'const', params: [], ...docFields(doc) });
+        if (!doc?.hidden) add(globals, { name: m[1], kind: 'const', params: [], ...docFields(doc) });
       }
       doc = null;
     } else if (depth === 1 && block) {
@@ -73,7 +73,7 @@ export function parseTypings(text) {
         const method = m[4] === '(' && !accessor;
         let sig = t;
         if (m[4] === '(') while (!balanced(sig) && i + 1 < lines.length) { sig += ' ' + lines[i + 1].trim(); i++; line = sig; }
-        add(block.members, { name: m[2], kind: method ? 'method' : 'prop', params: method ? [params(sig)] : [], ...docFields(doc) });
+        if (!doc?.hidden) add(block.members, { name: m[2], kind: method ? 'method' : 'prop', params: method ? [params(sig)] : [], ...docFields(doc) });
       }
       doc = null;
     }
@@ -134,7 +134,7 @@ function readDoc(c) {
     else if (!deeper) inList = false;
   });
   text = text.replace(/\s+/g, ' ').trim();
-  return { text, deprecated: dep ? dep[1].replace(/\s+/g, ' ').trim() || 'Old name.' : null };
+  return { text, hidden: /^\s*@hidden\b/m.test(body), deprecated: dep ? dep[1].replace(/\s+/g, ' ').trim() || 'Old name.' : null };
 }
 const docFields = (d) => ({ doc: d?.text || '', deprecated: d?.deprecated || null });
 function add(list, e) {
@@ -165,7 +165,7 @@ const PAGES = [
   { id: 'group', title: 'Group: every property and method', types: [['Group', 'group'], ['Tiles', 'tiles'], ['Walls', 'walls']] },
   { id: 'world', title: 'world and camera', types: [['World', 'world'], ['RayHit', 'hit'], ['Camera', 'camera']] },
   { id: 'input', title: 'kb and mouse', types: [['Kb', 'kb'], ['Mouse', 'mouse']] },
-  { id: 'art', title: 'Animations and textures', types: [['Ani', 'ani'], ['StillTexture', 'texture'], ['Anis', 'sprite.anis']] },
+  { id: 'art', title: 'Animations and textures', types: [['Ani', 'sprite.texture'], ['StillTexture', 'sprite.texture']] },
   { id: 'sound', title: 'Sound', types: [['Sound', 'sound'], ['SoundClips', 'clips']] },
   { id: 'joints', title: 'Joints', types: [['Joint', 'joint'], ['JointOptions', 'options'], ['HingeJoint', 'hinge'], ['DistanceJoint', 'joint'], ['SliderJoint', 'joint'], ['WheelJoint', 'joint'], ['GrabberJoint', 'grabber'], ['GlueJoint', 'glue']] },
   { id: 'helpers', title: 'Vectors, timers and the canvas', types: [['Vector', 'v'], ['Vec2', 'v'], ['FrameTimer', 'timer'], ['Canvas', 'canvas']] },
@@ -416,7 +416,7 @@ export const NO_RUNNABLE_EXAMPLE = {
 // the Sprite call applied to every sprite in it, StillTexture is a still Ani.
 const FAMILY = {
   Vec2: 'vector', Vector: 'vector', Camera: 'camera',
-  Ani: 'ani', StillTexture: 'ani', Anis: 'anis',
+  Ani: 'texture', StillTexture: 'texture',
   Sprite: 'sprite', Group: 'sprite', Tiles: 'sprite', Walls: 'walls',
   Sensor: 'sensor', SpriteMouse: 'spritemouse',
   JointOptions: 'joint', Joint: 'joint', HingeJoint: 'joint', DistanceJoint: 'joint', SliderJoint: 'joint',
@@ -436,8 +436,7 @@ function receiverFamily(chain, code) {
   const last = parts[parts.length - 1];
   if (parts.length > 1) {
     if (last === 'mouse') return 'spritemouse';
-    if (last === 'texture' || last === 'ani') return 'ani';
-    if (last === 'anis') return 'anis';
+    if (last === 'texture') return 'texture';
     if (['pos', 'vel', 'gravity', 'prevPos', 'canvasPos', 'centerOfMass', 'point', 'normal'].includes(last)) return 'vector';
     if (last === 'joints' || last === 'groups') return null;
     return null;

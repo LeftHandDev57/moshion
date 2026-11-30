@@ -98,7 +98,7 @@ spawn at the top and fall. Drag them into the matching bin.
 ## Tier 4 — Animation and camera
 
 ### 12. Walking Character
-**Concepts:** `Ani`, `Anis`, sprite sheets, animation state machine
+**Concepts:** `sprite.texture`, named textures, animation state machine
 **Goal:** A character sprite with idle / walk / jump animations that switch
 based on velocity and ground contact.
 **Stretch:** Add a crouch animation triggered by the down key.
