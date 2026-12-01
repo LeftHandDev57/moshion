@@ -175,7 +175,9 @@
 		font-weight: 700;
 		color: var(--text);
 	}
+	.body-text code { font: 0.9em ui-monospace, monospace; color: var(--code-fg); background: var(--code-bg); border: 1px solid var(--code-border); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
 	.body-text p {
+		white-space: pre-line;
 		font-size: 15px;
 		line-height: 1.65;
 		color: var(--text);
@@ -445,7 +447,15 @@ function renderPage(sectionIndex, pageIndex) {
 	(pg.body || '').split('\n\n').forEach(function(para) {
 		if (!para) return;
 		var p = document.createElement('p');
-		p.textContent = para;
+		para.split(/(`[^`\n]+`)/).forEach(function(part, index) {
+			if (index % 2 === 0) {
+				p.appendChild(document.createTextNode(part));
+			} else {
+				var code = document.createElement('code');
+				code.textContent = part.slice(1, -1);
+				p.appendChild(code);
+			}
+		});
 		bodyEl.appendChild(p);
 	});
 

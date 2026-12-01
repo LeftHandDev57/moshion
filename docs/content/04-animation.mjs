@@ -8,11 +8,11 @@ export default {
     {
       id: 'images-emoji',
       title: "Images and emoji on sprites",
-      body: `sprite.image = 'player.png' loads an image from a URL and draws it in place of the default colored shape. The image stretches to fill the sprite's width and height.
+      body: `\`sprite.image = 'player.png'\` loads an image from a URL and draws it in place of the default colored shape. The image stretches to fill the sprite's width and height.
 
-If the string has no dot in it, moSHion treats it as an emoji: sprite.image = '🧍' draws that emoji character centered on the sprite at the sprite's height as the font size. This is a quick way to get a visible character without loading assets.
+If the string has no dot in it, moSHion treats it as an emoji: \`sprite.image = '🧍'\` draws that emoji character centered on the sprite at the sprite's height as the font size. This is a quick way to get a visible character without loading assets.
 
-Assigning sprite.image clears the active texture. Assigning a texture clears sprite.image.`,
+Assigning \`sprite.image\` clears the active texture. Assigning a texture clears \`sprite.image\`.`,
       code: `let player;
 
 function setup() {
@@ -39,13 +39,13 @@ function draw() {
     {
       id: 'image-files',
       title: "Image files on sprites",
-      body: `sprite.image = 'assets/star.webp' gives a sprite a picture from a file path, resolved against the runner's own URL — so a path like assets/star.webp finds the file in this repo's assets/ folder no matter which page hosts the preview.
+      body: `\`sprite.image = 'assets/star.webp'\` gives a sprite a picture from a file path, resolved against the runner's own URL — so a path like assets/star.webp finds the file in this repo's assets/ folder no matter which page hosts the preview.
 
-A string with no dot in it is not a path but an emoji placeholder: sprite.image = '🦄' draws the character itself, sized to the sprite, no file needed. The two forms are mutually exclusive — setting one clears the other.
+A string with no dot in it is not a path but an emoji placeholder: \`sprite.image = '🦄'\` draws the character itself, sized to the sprite, no file needed. The two forms are mutually exclusive — setting one clears the other.
 
-Reading sprite.image gives back what you set. Setting it clears any active texture.
+Reading \`sprite.image\` gives back what you set. Setting it clears any active texture.
 
-To animate a horizontal strip of frames, save it as a named texture with saveTexture(name, dataUrl, { frames: frameCount }). Then assign the name to sprite.texture.
+To animate a horizontal strip of frames, save it as a named texture with \`saveTexture(name, dataUrl, { frames: frameCount })\`. Then assign the name to \`sprite.texture\`.
 
 Images stretch to the sprite's w/h, whatever their natural pixel size. Pixel art scales up and stays crisp only if the browser is told not to smooth it; this engine smooths, so prefer art at (or near) the size you will display it — assets/star.webp at 270x264 on a 40x40 sprite will look soft rather than blocky.`,
       code: `let player, stars;
@@ -87,19 +87,19 @@ function draw() {
     {
       id: 'textures',
       title: "Textures: named pixel art",
-      body: `sprite.texture = 'coin' picks art by NAME instead of by URL. moSHion ships a catalog of pixel-art textures (the next page lists every name), so you can give a sprite a picture without finding, hosting, or spelling a file path.
+      body: `\`sprite.texture = 'coin'\` picks art by NAME instead of by URL. moSHion ships a catalog of pixel-art textures (the next page lists every name), so you can give a sprite a picture without finding, hosting, or spelling a file path.
 
-Call textureNames() to print the list from inside a sketch, and hasTexture('coin') to check one name. A name that does not exist warns in the console and suggests near matches rather than failing silently, so a typo tells you what it was.
+Call \`textureNames()\` to print the list from inside a sketch, and \`hasTexture('coin')\` to check one name. A name that does not exist warns in the console and suggests near matches rather than failing silently, so a typo tells you what it was.
 
-Names ending in Walk, Fly, Swim or Crawl are animated sprite sheets, and so are runner (a 6-frame run cycle) and runnerJump. Assigning one starts the animation. To switch between standing and walking, set the name for what the player is doing, every frame if you like: player.texture = 'playerWalk' while it moves, and player.texture = 'player' when it stops. The walk keeps playing, because setting the name a sprite already shows changes nothing (more on that below).
+Names ending in Walk, Fly, Swim or Crawl are animated sprite sheets, and so are runner (a 6-frame run cycle) and runnerJump. Assigning one starts the animation. To switch between standing and walking, set the name for what the player is doing, every frame if you like: \`player.texture = 'playerWalk'\` while it moves, and \`player.texture = 'player'\` when it stops. The walk keeps playing, because setting the name a sprite already shows changes nothing (more on that below).
 
-Reading sprite.texture gives back the texture itself. Read sprite.texture.name to check which texture is showing. An animated texture is controlled through the same name: sprite.texture.frameDelay is the speed (game frames per picture, lower is faster), sprite.texture.frame is the picture showing now, sprite.texture.loop = false plays it once and stops on the last picture (sprite.texture.loop = 3 plays it three times), and sprite.texture.frameCount says how many pictures it has. A sprite with no texture reads back null. Assigning a texture clears sprite.image.
+Reading \`sprite.texture\` gives back the texture itself. Read \`sprite.texture.name\` to check which texture is showing. An animated texture is controlled through the same name: \`sprite.texture.frameDelay\` is the speed (game frames per picture, lower is faster), \`sprite.texture.frame\` is the picture showing now, \`sprite.texture.loop = false\` plays it once and stops on the last picture (\`sprite.texture.loop = 3\` plays it three times), and \`sprite.texture.frameCount\` says how many pictures it has. A sprite with no texture reads back \`null\`. Assigning a texture clears \`sprite.image\`.
 
-Setting the texture a sprite already shows does nothing, so door.texture = 'openDoor' inside update() keeps the animation playing instead of starting it over every frame. Setting a different name starts that one at its first picture. To play the same one again from the start, set sprite.texture.frame = 0. A group takes it too: coins.texture = 'coin' dresses every coin that exists and every one you spawn later.
+Setting the texture a sprite already shows does nothing, so \`door.texture = 'openDoor'\` inside \`update()\` keeps the animation playing instead of starting it over every frame. Setting a different name starts that one at its first picture. To play the same one again from the start, set \`sprite.texture.frame = 0\`. A group takes it too: \`coins.texture = 'coin'\` dresses every coin that exists and every one you spawn later.
 
-Textures draw with smoothing turned off, so a 21x21 texture stretched across a 50x50 sprite stays blocky instead of blurring. A plain .image still smooths. Textures are square, so give the sprite a roughly square shape; a very tall or wide sprite stretches the picture.
+Textures draw with smoothing turned off, so a 21x21 texture stretched across a 50x50 sprite stays blocky instead of blurring. A plain \`.image\` still smooths. Textures are square, so give the sprite a roughly square shape; a very tall or wide sprite stretches the picture.
 
-In code, saveTexture('myGuy', dataUrl) stores a data: URL under a name, and from then on sprite.texture = 'myGuy' finds it. A saved name beats a built-in one, so saving 'coin' replaces the built-in coin. Pass { frames: 4 } as a third argument and the picture is read as a horizontal strip of 4 frames, which sprite.texture = 'myGuy' then plays. deleteTexture('myGuy') forgets it. Keep saved art small: each saved picture can be up to 64 KB, and the page running the game sets how much they may take up together.
+In code, \`saveTexture('myGuy', dataUrl)\` stores a data: URL under a name, and from then on \`sprite.texture = 'myGuy'\` finds it. A saved name beats a built-in one, so saving 'coin' replaces the built-in coin. Pass \`{ frames: 4 }\` as a third argument and the picture is read as a horizontal strip of 4 frames, which \`sprite.texture = 'myGuy'\` then plays. \`deleteTexture('myGuy')\` forgets it. Keep saved art small: each saved picture can be up to 64 KB, and the page running the game sets how much they may take up together.
 
 Most of the built-in art is Kenney's "Platformer Art: Pixel Redux" pack, released under CC0 — public domain, free for classroom and commercial use alike. runner and runnerJump are original to moSHion.`,
       code: `let player, coins;
@@ -143,7 +143,7 @@ function draw() {
     {
       id: 'texture-catalog',
       title: "Every texture name",
-      body: `moSHion ships 126 pixel-art textures. Every name below works the same way: sprite.texture = 'coin', sprite.texture = 'slime'.
+      body: `moSHion ships 126 pixel-art textures. Every name below works the same way: \`sprite.texture = 'coin'\`, \`sprite.texture = 'slime'\`.
 
 94 are stills; 32 are animated sprite sheets that simply play when you assign the name (see below). The terrain, things, battle, numbers and candy groups are newer: ground to build levels from, flags and switches, swords and shields, the digits 0-9 for a score or a die, and candy.
 
@@ -169,9 +169,9 @@ candy: candyGreen, candyOrange, candyYellow, swirl, swirlMint
 
 Animated ones to try: coinSpin (and coinSilverSpin, coinBronzeSpin), starTwinkle, gemSparkle (and gemGreenSparkle, gemYellowSparkle, gemOrangeSparkle), heartBlink, playerJump (one per player colour, like playerBlueJump), flagWave (one per flag colour), torchFlicker and boom.
 
-Every animation loops unless you set sprite.texture.loop = false, which plays it once and stops on the last picture. Two are made to play once: heartLose (a heart flashes, then shows half) and boom (an explosion that grows and fades). Show them for one loop, then change the picture or remove the sprite. heartLose shows 6 pictures for 10 frames each, so after(60, () => { heart.texture = 'heartHalf'; }). boom shows 6 pictures for 6 frames each, so after(36, () => { blast.remove(); }).
+Every animation loops unless you set \`sprite.texture.loop = false\`, which plays it once and stops on the last picture. Two are made to play once: heartLose (a heart flashes, then shows half) and boom (an explosion that grows and fades). Show them for one loop, then change the picture or remove the sprite. heartLose shows 6 pictures for 10 frames each, so \`after(60, () => { heart.texture = 'heartHalf'; })\`. boom shows 6 pictures for 6 frames each, so \`after(36, () => { blast.remove(); })\`.
 
-The example below puts a few names on sprites in a row, and writes each name under its picture with text(). It also asks hasTexture(name) whether a name exists.`,
+The example below puts a few names on sprites in a row, and writes each name under its picture with \`text()\`. It also asks \`hasTexture(name)\` whether a name exists.`,
       code: `let names = ['coin', 'gem', 'heart', 'slime', 'coinSpin', 'torchFlicker'];
 
 function setup() {
@@ -203,13 +203,13 @@ function drawTop() {
     {
       id: 'patterns',
       title: "Patterns: ground that repeats",
-      body: `A picture on a big sprite stretches. A floor 400 pixels wide made from one small tile picture comes out smeared. sprite.pattern repeats the picture at its real size instead, starting from the sprite's top-left corner, so the floor looks like many tiles side by side.
+      body: `A picture on a big sprite stretches. A floor 400 pixels wide made from one small tile picture comes out smeared. \`sprite.pattern\` repeats the picture at its real size instead, starting from the sprite's top-left corner, so the floor looks like many tiles side by side.
 
-moSHion ships two 16 by 16 tiles for this: 'assets/ground_tile.png' and 'assets/grass_tile.png'. sprite.pattern also takes any other picture path, or a canvas you drew on yourself in code.
+moSHion ships two 16 by 16 tiles for this: 'assets/ground_tile.png' and 'assets/grass_tile.png'. \`sprite.pattern\` also takes any other picture path, or a canvas you drew on yourself in code.
 
-A group takes a pattern too: platforms.pattern = 'assets/grass_tile.png' covers every platform, each one repeating from its own top-left corner. If the picture fails to load, the sprite keeps its plain color instead of disappearing.
+A group takes a pattern too: \`platforms.pattern = 'assets/grass_tile.png'\` covers every platform, each one repeating from its own top-left corner. If the picture fails to load, the sprite keeps its plain color instead of disappearing.
 
-If a sprite has an .image, a .texture or an animation as well, that draws instead of the pattern. Use pattern for surfaces like floors and walls, and texture or image for characters and objects.`,
+If a sprite has an \`.image\`, a \`.texture\` or an animation as well, that draws instead of the pattern. Use pattern for surfaces like floors and walls, and texture or image for characters and objects.`,
       code: `let ground, ledge;
 
 function setup() {
@@ -232,15 +232,21 @@ function draw() {
     {
       id: 'add-ani',
       title: "Switching and controlling animations",
-      body: `Assign a texture name to choose what the sprite shows. In the example, bat.texture = 'batFly' plays the flying animation when you hold the right arrow. Releasing the key sets bat.texture = 'bat' to show the resting pose. Both names come from the built-in texture catalog.
+      body: `Assign a texture name to choose what the sprite shows. In the example, \`bat.texture = 'batFly'\` plays the flying animation when you hold the right arrow. Releasing the key sets \`bat.texture = 'bat'\` to show the resting pose. Both names come from the built-in texture catalog.
 
-A different name starts at frame 0. Assigning the same name again keeps the current frame and playback settings, so you can choose the texture in update() on every game frame.
+A different name starts at frame \`0\`. Assigning the same name again keeps the current frame and playback settings, so you can choose the texture in \`update()\` on every game frame.
 
-Set sprite.texture.frameDelay to choose how many game frames each picture holds. The default is 4. A texture with individual frame lengths uses sprite.texture.frameDelays for its timing. Set playback options after you select the texture they apply to.
+Set \`sprite.texture.frameDelay\` to choose how many game frames each picture holds. The default is 4. A texture with individual frame lengths uses \`sprite.texture.frameDelays\` for its timing. Set playback options after you select the texture they apply to.
 
-sprite.texture.loop is true by default. Set it to false to play once and stop on the last frame, or set it to a number such as 3 to play three times. Set sprite.texture.frame = 0 to replay from the beginning. Use sprite.texture.pause() to freeze the current frame and sprite.texture.play() to carry on. Read sprite.texture.paused to check whether playback is paused.
+Choose how many times the animation plays.
 
-Set sprite.texture.frame = 2 to jump to the third picture or use -1 for the last picture. Each jump starts that picture at the beginning of its hold. Set sprite.texture.tick afterward to skip ahead within that hold. For example, setting frame to 1 and tick to 1 starts on the second game frame of the second picture.`,
+\`sprite.texture.loop = true\` loops forever. This is the default.
+\`sprite.texture.loop = false\` plays once and holds the last frame.
+\`sprite.texture.loop = 3\` plays three times total and holds the last frame.
+
+Set \`sprite.texture.frame = 0\` to replay from the beginning. Use \`sprite.texture.pause()\` to freeze the current frame and \`sprite.texture.play()\` to carry on. Read \`sprite.texture.paused\` to check whether playback is paused.
+
+Set \`sprite.texture.frame = 2\` to jump to the third picture or set \`sprite.texture.frame = -1\` for the last picture. Each jump starts that picture at the beginning of its hold. Set \`sprite.texture.tick\` afterward to skip ahead within that hold. For example, setting \`sprite.texture.frame = 1\` and then \`sprite.texture.tick = 1\` starts on the second game frame of the second picture.`,
       code: `let bat;
 
 function setup() {
@@ -270,11 +276,11 @@ function draw() {
     {
       id: 'play-once',
       title: "Playing an animation once from a key press",
-      body: `Press Space to spin the coin once, then return it to its resting pose. kb.presses(' ') is true for just one game frame. A flag keeps the spinning texture active on the frames after that key press.
+      body: `Press Space to spin the coin once, then return it to its resting pose. \`kb.presses(' ')\` is \`true\` for just one game frame. A flag keeps the spinning texture active on the frames after that key press.
 
-To start the spin, assign coin.texture = 'coinSpin', set coin.texture.loop = false, and set coin.texture.frame = 0. That last step also restarts a spin if the spinning texture is already showing.
+To start the spin, assign \`coin.texture = 'coinSpin'\`, set \`coin.texture.loop = false\`, and set \`coin.texture.frame = 0\`. That last step also restarts a spin if the spinning texture is already showing.
 
-Read coin.texture.frame to find the picture showing and coin.texture.frameCount to find how many pictures there are. The final picture has index frameCount - 1. When the spin reaches that picture, clear the flag. The idle branch can select the resting texture on the next update.`,
+Read \`coin.texture.frame\` to find the picture showing and \`coin.texture.frameCount\` to find how many pictures there are. The final picture has index \`frameCount - 1\`. When the spin reaches that picture, clear the flag. The idle branch can select the resting texture on the next update.`,
       code: `let coin;
 let spinning = false;
 
@@ -307,11 +313,11 @@ function draw() {
     {
       id: 'procedural',
       title: "Procedural animation",
-      body: `Not every animation needs a sprite sheet. The global frameCount increments every frame — combining it with Math.sin, Math.cos, and the modulo operator is enough for bobbing, spinning, pulsing, and color cycling.
+      body: `Not every animation needs a sprite sheet. The global \`frameCount\` increments every frame — combining it with \`Math.sin\`, \`Math.cos\`, and the modulo operator is enough for bobbing, spinning, pulsing, and color cycling.
 
-Math.sin(frameCount / period) oscillates between -1 and 1. Multiply by an amplitude and add a baseline to shift it into the range you want.
+\`Math.sin(frameCount / period)\` oscillates between -1 and 1. Multiply by an amplitude and add a baseline to shift it into the range you want.
 
-Modulo (frameCount % n) cycles through integers 0..n-1 each n frames — great for flashing effects or phase changes.`,
+Modulo (\`frameCount % n\`) cycles through integers 0..n-1 each n frames — great for flashing effects or phase changes.`,
       code: `let orb;
 
 function setup() {
@@ -341,15 +347,15 @@ function draw() {
     {
       id: 'animation-objects',
       title: "Reading a sprite’s texture",
-      body: `Reading sprite.texture gives you the texture object. Still and animated textures both have a name, frame, frameCount, frameDelay and loop. A still texture has frameCount 1. A sprite without a texture reads back null.
+      body: `Reading \`sprite.texture\` gives you the texture object. Still and animated textures both have \`name\`, \`frame\`, \`frameCount\`, \`frameDelay\` and \`loop\`. A still texture has \`frameCount\` 1. A sprite without a texture reads back \`null\`.
 
-sprite.texture.frameDelays is an optional list with one number per frame, saying how many game frames to hold that frame for. It is null when every frame lasts frameDelay frames.
+\`sprite.texture.frameDelays\` is an optional list with one number per frame, saying how many game frames to hold that frame for. It is \`null\` when every frame lasts \`frameDelay\` frames.
 
-sprite.texture.spriteSheet is the loaded picture the frames are cut from. Printing a texture shows its name, so text('using ' + sprite.texture) displays using coin when the sprite shows the coin texture.
+\`sprite.texture.spriteSheet\` is the loaded picture the frames are cut from. Printing a texture shows its name, so \`text('using ' + sprite.texture)\` displays using coin when the sprite shows the coin texture.
 
-On an animated texture, sprite.texture.tick counts the game frames that the current picture has been showing. Call sprite.texture.pause() to freeze it and sprite.texture.play() to continue. Read sprite.texture.paused to see whether it is frozen.
+On an animated texture, \`sprite.texture.tick\` counts the game frames that the current picture has been showing. Call \`sprite.texture.pause()\` to freeze it and \`sprite.texture.play()\` to continue. Read \`sprite.texture.paused\` to see whether it is frozen.
 
-In the example, press space to pause or play the spinning coin and watch tick stop counting. The numbers under it are read straight from the texture. A built-in animation has no frameDelays list, so that line reads null.`,
+In the example, press space to pause or play the spinning coin and watch \`tick\` stop counting. The numbers under it are read straight from the texture. A built-in animation has no \`frameDelays\` list, so that line reads \`null\`.`,
       code: `let coin, still;
 
 function setup() {
