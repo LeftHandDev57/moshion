@@ -8,13 +8,13 @@ export default {
     {
       id: 'gravity-velocity',
       title: "Gravity and velocity",
-      body: `world.gravity.y pulls every dynamic sprite downward. It starts at 0, so nothing falls until you set it. 10 feels roughly earth-like; leave it at 0 for top-down games, or try negative values for "upside-down" worlds.
+      body: `\`world.gravity.y\` pulls every dynamic sprite downward. It starts at 0, so nothing falls until you set it. 10 feels roughly earth-like; leave it at 0 for top-down games, or try negative values for "upside-down" worlds.
 
-Each sprite has a .vel vector with .x and .y components, measured in pixels per frame. At 60 fps, vel.x = 4 means the sprite moves 240 pixels per second. Reading .vel tells you how fast a sprite is moving; writing it overrides physics for that frame.
+Each sprite has a \`.vel\` vector with \`.x\` and \`.y\` components, measured in pixels per frame. At 60 fps, \`vel.x = 4\` means the sprite moves 240 pixels per second. Reading \`.vel\` tells you how fast a sprite is moving; writing it overrides physics for that frame.
 
 Assigning vel every frame is fine for player controls — you're telling the engine exactly what you want.
 
-There's a top speed. No sprite moves faster than world.maxSpeed pixels per frame, which starts at 60. Set vel.x higher and the sprite settles to 60 on the next frame, and the console says so once. That's a safety limit so fast sprites can't skip through things in a single frame. The next page shows how to raise it, and what it costs.`,
+There's a top speed. No sprite moves faster than \`world.maxSpeed\` pixels per frame, which starts at 60. Set \`vel.x\` higher and the sprite settles to 60 on the next frame, and the console says so once. That's a safety limit so fast sprites can't skip through things in a single frame. The next page shows how to raise it, and what it costs.`,
       code: `let player, ground;
 
 function setup() {
@@ -46,11 +46,11 @@ function draw() {
     {
       id: 'max-speed',
       title: "The speed cap: world.maxSpeed",
-      body: `No sprite moves faster than world.maxSpeed pixels per frame. It starts at 60. Set vel.x = 150 and the sprite settles to 60 on the next frame, and the console says so once, naming world.maxSpeed.
+      body: `No sprite moves faster than \`world.maxSpeed\` pixels per frame. It starts at 60. Set \`vel.x = 150\` and the sprite settles to 60 on the next frame, and the console says so once, naming \`world.maxSpeed\`.
 
 The cap is there for a reason. A sprite that moves a long way in one frame can skip clean past a thin sprite between two frames without the two ever touching: a fast bullet can fly through an enemy. A moving solid (dynamic) sprite still stops at a static wall, because the physics engine checks that case between frames. A kinematic sprite, or one with collider = 'none', does not get that check.
 
-To go faster, raise the cap in setup(), before you set the speed. Keep it as low as your game allows, and make thin targets a little thicker if a fast sprite misses them.`,
+To go faster, raise the cap in \`setup()\`, before you set the speed. Keep it as low as your game allows, and make thin targets a little thicker if a fast sprite misses them.`,
       code: `let ball;
 
 function setup() {
@@ -68,9 +68,9 @@ function draw() {
     {
       id: 'bounce-friction',
       title: "Bounciness and friction",
-      body: `.bounciness (also called restitution) is how much speed a sprite keeps after a collision. 0 means it sticks, 1 means it bounces back at full speed, values above 1 add energy (fun, but unstable).
+      body: `\`.bounciness\` (also called restitution) is how much speed a sprite keeps after a collision. 0 means it sticks, 1 means it bounces back at full speed, values above 1 add energy (fun, but unstable).
 
-.friction resists sliding along a surface. 0 is ice — sprites slide forever. Higher values drag motion to a stop quickly.
+\`.friction\` resists sliding along a surface. 0 is ice — sprites slide forever. Higher values drag motion to a stop quickly.
 
 These are per-sprite properties. When two sprites touch, the physics combines their values: the bounce is the bouncier of the two, and the friction lands somewhere between the two.
 
@@ -112,11 +112,11 @@ function draw() {
     {
       id: 'walls',
       title: "Walls around the canvas",
-      body: `new Walls() puts four static walls just outside the edges of the canvas, so sprites bounce off the edges of the screen instead of falling out of it. The walls sit off screen, so you don't see them, and the whole canvas stays playable. Make them in setup(), after new Canvas().
+      body: `\`new Walls()\` puts four static walls just outside the edges of the canvas, so sprites bounce off the edges of the screen instead of falling out of it. The walls sit off screen, so you don't see them, and the whole canvas stays playable. Make them in \`setup()\`, after \`new Canvas()\`.
 
-What you get back is a Group of the four walls, and each one also has a name: walls.top, walls.bottom, walls.left and walls.right. player.colliding(walls) asks "is the player touching any edge?" and player.colliding(walls.bottom) asks "is it on the floor?"
+What you get back is a \`Group\` of the four walls, and each one also has a name: \`walls.top\`, \`walls.bottom\`, \`walls.left\` and \`walls.right\`. \`player.colliding(walls)\` asks "is the player touching any edge?" and \`player.colliding(walls.bottom)\` asks "is it on the floor?"
 
-new Walls(100) makes them thicker (the default is 50), which helps if something fast keeps slipping through. The walls stay where the canvas was when you made them; they do not follow the camera.`,
+\`new Walls(100)\` makes them thicker (the default is 50), which helps if something fast keeps slipping through. The walls stay where the canvas was when you made them; they do not follow the camera.`,
       code: `let walls, balls;
 let lastHit = 'nothing yet';
 
@@ -168,11 +168,11 @@ function drawTop() {
     {
       id: 'mass-density',
       title: "Mass and density",
-      body: `.mass is how heavy a sprite is — read it to see how physics will treat the sprite (a heavier sprite reacts less to the same applyForce push, see below). Setting .mass adjusts the sprite's density so its actual mass matches what you asked for. Static and kinematic sprites always have 0 mass, since gravity and pushes don't affect them.
+      body: `\`.mass\` is how heavy a sprite is — read it to see how physics will treat the sprite (a heavier sprite reacts less to the same \`applyForce\` push, see below). Setting \`.mass\` adjusts the sprite's density so its actual mass matches what you asked for. Static and kinematic sprites always have 0 mass, since gravity and pushes don't affect them.
 
-.density is the more direct knob underneath .mass — mass is density times the sprite's area, so a bigger sprite at the same density weighs more. New sprites default to a density of 1.
+\`.density\` is the more direct knob underneath \`.mass\` — mass is density times the sprite's area, so a bigger sprite at the same density weighs more. New sprites default to a density of 1.
 
-You'll reach for .mass far more often than .density — it's the number that actually means something ("this rock should be twice as heavy as that crate").
+You'll reach for \`.mass\` far more often than \`.density\` — it's the number that actually means something ("this rock should be twice as heavy as that crate").
 
 Gravity pulls every mass down equally, so a light sprite and a heavy one fall together. Mass shows when you push them. In the example, press the space bar to give both the same shove: the light feather shoots away and the heavy rock hardly moves.`,
       code: `let feather, rock;
@@ -214,13 +214,13 @@ function drawTop() {
     {
       id: 'drag',
       title: "Drag (slowing down)",
-      body: `.drag slows a sprite down on its own, with no wall or floor to rub against. It is the knob for a ball on a table seen from above, where gravity is 0 and nothing else would ever stop it. 0 means no slowing at all.
+      body: `\`.drag\` slows a sprite down on its own, with no wall or floor to rub against. It is the knob for a ball on a table seen from above, where gravity is 0 and nothing else would ever stop it. 0 means no slowing at all.
 
-The number is a rate per SECOND, not per frame. At .drag = 1 a moving sprite keeps about a third of its speed after one second and nearly none after four. At .drag = 0.02 it keeps almost all of it: the sprite crosses the canvas and hits a wall long before it slows. A few landmarks: 0.02 is nearly frictionless, 1 is a pool table, 6 is sand or thick carpet.
+The number is a rate per SECOND, not per frame. At \`.drag = 1\` a moving sprite keeps about a third of its speed after one second and nearly none after four. At \`.drag = 0.02\` it keeps almost all of it: the sprite crosses the canvas and hits a wall long before it slows. A few landmarks: 0.02 is nearly frictionless, 1 is a pool table, 6 is sand or thick carpet.
 
-.drag slows a sprite but never stops it exactly, because it only ever removes a share of what is left. To make a sprite really stop, check .speed each frame and set it to 0 once it is small enough.
+\`.drag\` slows a sprite but never stops it exactly, because it only ever removes a share of what is left. To make a sprite really stop, check \`.speed\` each frame and set it to 0 once it is small enough.
 
-.friction is a different knob: it only acts while two sprites touch. .drag works everywhere, all the time.`,
+\`.friction\` is a different knob: it only acts while two sprites touch. \`.drag\` works everywhere, all the time.`,
       code: `function setup() {
   new Canvas(400, 400);
   world.gravity.y = 0;
@@ -248,13 +248,13 @@ function draw() {
     {
       id: 'forces',
       title: "Applying forces",
-      body: `sprite.applyForce(forceX, forceY)
+      body: `\`sprite.applyForce(forceX, forceY)\`
 
-This pushes a sprite with a force in newtons — the physics engine's own force unit, not pixels. Pass the x and y components as two separate numbers. In the example, rocket.applyForce(0, -40) pushes up. Call it every frame for continuous thrust, or once for a shove.
+This pushes a sprite with a force in newtons — the physics engine's own force unit, not pixels. Pass the x and y components as two separate numbers. In the example, \`rocket.applyForce(0, -40)\` pushes up. Call it every frame for continuous thrust, or once for a shove.
 
-Forces respect mass — heavier sprites react less to the same push than light ones do. This is different from setting .vel directly, which overrides physics entirely.
+Forces respect mass — heavier sprites react less to the same push than light ones do. This is different from setting \`.vel\` directly, which overrides physics entirely.
 
-applyForce is good for rockets, wind, magnets, or any continuous push where you want the physics engine to handle the acceleration naturally.`,
+\`applyForce\` is good for rockets, wind, magnets, or any continuous push where you want the physics engine to handle the acceleration naturally.`,
       code: `let rocket;
 
 function setup() {
@@ -289,13 +289,13 @@ function draw() {
     {
       id: 'world-switches',
       title: "World switches and explosions",
-      body: `world.explodeAt(x, y, radius, magnitude, falloff) pushes every sprite near a point away from it. The push is strongest in the middle and fades to falloff times as strong at the edge of the radius. Physics never lets anything go faster than world.maxSpeed, so a very big magnitude makes every sprite in range fly off at the same top speed.
+      body: `\`world.explodeAt(x, y, radius, magnitude, falloff)\` pushes every sprite near a point away from it. The push is strongest in the middle and fades to falloff times as strong at the edge of the radius. Physics never lets anything go faster than \`world.maxSpeed\`, so a very big magnitude makes every sprite in range fly off at the same top speed.
 
-world.bounceThreshold is the slowest hit, in pixels per frame, that still makes a sprite bounce. Slower hits just stop.
+\`world.bounceThreshold\` is the slowest hit, in pixels per frame, that still makes a sprite bounce. Slower hits just stop.
 
-world.allowSleeping lets resting sprites go to sleep so the physics skips them. By default the world steps itself every frame. world.autoStep = false hands that job to you, and then you call world.physicsUpdate() when you want it to move forward by one step. Most sketches never need that.
+\`world.allowSleeping\` lets resting sprites go to sleep so the physics skips them. By default the world steps itself every frame. \`world.autoStep = false\` hands that job to you, and then you call \`world.physicsUpdate()\` when you want it to move forward by one step. Most sketches never need that.
 
-In the example, hold nothing and the balls just sit. Click to set off an explosion with world.explodeAt(x, y, radius, magnitude, falloff). Press the space bar to pause the physics: world.autoStep is false, so the sketch only calls world.physicsUpdate() when it is not paused. While paused, press S to move the physics forward by exactly one step. world.bounceThreshold is set to 2, so slow little hits stop the balls instead of bouncing them forever.`,
+In the example, hold nothing and the balls just sit. Click to set off an explosion with \`world.explodeAt(x, y, radius, magnitude, falloff)\`. Press the space bar to pause the physics: \`world.autoStep\` is \`false\`, so the sketch only calls \`world.physicsUpdate()\` when it is not paused. While paused, press S to move the physics forward by exactly one step. \`world.bounceThreshold\` is set to 2, so slow little hits stop the balls instead of bouncing them forever.`,
       code: `let paused = false;
 
 function setup() {
@@ -347,7 +347,7 @@ function drawTop() {
     {
       id: 'sprites-at-point',
       title: "Which sprites are at a point?",
-      body: `world.getSpritesAt(x, y) gives back an array of every sprite that is at a point, with the one drawn on top first. It is the question "what is under my mouse?" when several sprites are stacked on top of each other. (world.getSpriteAt(x, y) gives back just the top one.) An empty array, [], means nothing is there.
+      body: `\`world.getSpritesAt(x, y)\` gives back an array of every sprite that is at a point, with the one drawn on top first. It is the question "what is under my mouse?" when several sprites are stacked on top of each other. (\`world.getSpriteAt(x, y)\` gives back just the top one.) An empty array, [], means nothing is there.
 
 You can add a radius as a third number, to ask about everything within that distance, and a group as a fourth argument to look only at that group's sprites.
 
@@ -389,13 +389,13 @@ function drawTop() {
     {
       id: 'weight-and-spin',
       title: "Gravity scale, spin and scaled forces",
-      body: `sprite.gravityScale is how much of the world's gravity one sprite feels. 1 is all of it, 0 is weightless, and 0.2 is a slow float. A negative number falls upward.
+      body: `\`sprite.gravityScale\` is how much of the world's gravity one sprite feels. 1 is all of it, 0 is weightless, and 0.2 is a slow float. A negative number falls upward.
 
-sprite.rotationDrag slows down spinning, the way .drag slows down moving. 0 means a spinning sprite never slows down on its own. sprite.applyTorque(t) gives a sprite a push around, to make it spin. A positive number turns it clockwise.
+\`sprite.rotationDrag\` slows down spinning, the way \`.drag\` slows down moving. 0 means a spinning sprite never slows down on its own. \`sprite.applyTorque(t)\` gives a sprite a push around, to make it spin. A positive number turns it clockwise.
 
-sprite.applyForceScaled(fx, fy) is applyForce with the sprite's mass already worked in, so a light sprite and a heavy sprite given the same push speed up by the same amount. Plain applyForce pushes the heavy one less.
+\`sprite.applyForceScaled(fx, fy)\` is \`applyForce\` with the sprite's mass already worked in, so a light sprite and a heavy sprite given the same push speed up by the same amount. Plain \`applyForce\` pushes the heavy one less.
 
-In the example, the green ball floats down slowly because of its gravityScale. Press the left or right arrow to spin the wheel with applyTorque. Because of its rotationDrag the wheel slows down on its own after you let go. Press the space bar to push both boxes with applyForceScaled: they move together, even though one of them is five times heavier.`,
+In the example, the green ball floats down slowly because of its \`gravityScale\`. Press the left or right arrow to spin the wheel with \`applyTorque\`. Because of its \`rotationDrag\` the wheel slows down on its own after you let go. Press the space bar to push both boxes with \`applyForceScaled\`: they move together, even though one of them is five times heavier.`,
       code: `let floaty, wheel, light, heavy;
 
 function setup() {
@@ -440,13 +440,13 @@ function draw() {
     {
       id: 'mass-and-sleep',
       title: "Density, sleeping and the centre of mass",
-      body: `sprite.density is how much a sprite weighs for its size. A big sprite and a small one with the same density differ only by area. sprite.resetMass() works the mass out again from the size and the density; call it after you change density or size and want the mass to match.
+      body: `\`sprite.density\` is how much a sprite weighs for its size. A big sprite and a small one with the same density differ only by area. \`sprite.resetMass()\` works the mass out again from the size and the density; call it after you change density or size and want the mass to match.
 
-sprite.centerOfMass is the world position of the sprite's centre, as a vector with .x and .y in pixels. It is the point physics pushes and turns the sprite around. For these round and square sprites it is the middle.
+\`sprite.centerOfMass\` is the world position of the sprite's centre, as a vector with \`.x\` and \`.y\` in pixels. It is the point physics pushes and turns the sprite around. For these round and square sprites it is the middle.
 
-Resting sprites go to sleep to save work. sprite.sleeping is true while a sprite is asleep. sprite.allowSleeping = false keeps one awake all the time.
+Resting sprites go to sleep to save work. \`sprite.sleeping\` is \`true\` while a sprite is asleep. \`sprite.allowSleeping = false\` keeps one awake all the time.
 
-In the example, the heavy ball has a high density and the light one a low one, and their masses are written on screen. A red dot is drawn at the heavy ball's centerOfMass. The crate settles and falls asleep, and the blue box never does because of allowSleeping = false.`,
+In the example, the heavy ball has a high density and the light one a low one, and their masses are written on screen. A red dot is drawn at the heavy ball's \`centerOfMass\`. The crate settles and falls asleep, and the blue box never does because of \`allowSleeping\` = \`false\`.`,
       code: `let heavy, light, crate, awake;
 
 function setup() {
@@ -491,13 +491,13 @@ function drawTop() {
     {
       id: 'fast-and-moving-ground',
       title: "Very fast sprites and moving ground",
-      body: `sprite.isSuperFast = true makes a fast sprite check its path between frames so it cannot skip through a thin wall. Switch it on for bullets.
+      body: `\`sprite.isSuperFast = true\` makes a fast sprite check its path between frames so it cannot skip through a thin wall. Switch it on for bullets.
 
-sprite.surfaceSpeed turns a static sprite into a conveyor belt: things standing on it are carried along at that many pixels per frame. A positive speed carries them right and a negative one left, whichever sprite you made first. The surface runs round the sprite like a real belt loop, so something pressed against its underside goes the other way. The belt only grips what has friction, so give both the belt and the thing on it a friction above 0.
+\`sprite.surfaceSpeed\` turns a static sprite into a conveyor belt: things standing on it are carried along at that many pixels per frame. A positive speed carries them right and a negative one left, whichever sprite you made first. The surface runs round the sprite like a real belt loop, so something pressed against its underside goes the other way. The belt only grips what has friction, so give both the belt and the thing on it a friction above 0.
 
-sprite.physicsEnabled = false leaves a sprite drawn but out of the physics: nothing pushes it, gravity does not pull it and it pushes nothing. Set it back to true to bring it back.
+\`sprite.physicsEnabled = false\` leaves a sprite drawn but out of the physics: nothing pushes it, gravity does not pull it and it pushes nothing. Set it back to \`true\` to bring it back.
 
-In the example, the red bullet is super fast and stops at the thin wall. The orange crate is carried right by the belt. The grey ball hangs in the air because its physicsEnabled is false: press P to switch it on and it drops, press P again to freeze it where it is.`,
+In the example, the red bullet is super fast and stops at the thin wall. The orange crate is carried right by the belt. The grey ball hangs in the air because its \`physicsEnabled\` is \`false\`: press P to switch it on and it drops, press P again to freeze it where it is.`,
       code: `let bullet, crate, ghost;
 
 function setup() {

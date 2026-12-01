@@ -8,11 +8,11 @@ export default {
     {
       id: 'glue',
       title: "GlueJoint",
-      body: `A GlueJoint welds two sprites together so they move and rotate as a single rigid body. Create it with new GlueJoint(spriteA, spriteB) — just the two sprites, no options object.
+      body: `A \`GlueJoint\` welds two sprites together so they move and rotate as a single rigid body. Create it with \`new GlueJoint(spriteA, spriteB)\` — just the two sprites, no options object.
 
 Once glued, changing one sprite's position or velocity carries the other along. Gluing a dynamic sprite to a static one effectively pins it in place.
 
-Like every joint, call joint.delete() to break the connection and let the sprites move independently again.`,
+Like every joint, call \`joint.delete()\` to break the connection and let the sprites move independently again.`,
       code: `function setup() {
   new Canvas(400, 400);
   world.gravity.y = 10;
@@ -30,11 +30,11 @@ function draw() {
     {
       id: 'distance',
       title: "DistanceJoint",
-      body: `A DistanceJoint keeps two sprites at a fixed distance — the basis for ropes, tethers, and pendulum strings. Create it with new DistanceJoint(spriteA, spriteB, options).
+      body: `A \`DistanceJoint\` keeps two sprites at a fixed distance — the basis for ropes, tethers, and pendulum strings. Create it with \`new DistanceJoint(spriteA, spriteB, options)\`.
 
-Set joint.length after construction to change the target distance. The length is in pixels. You can also pass { length: 100 } in the options object at construction time.
+Set \`joint.length\` after construction to change the target distance. The length is in pixels. You can also pass { length: 100 } in the options object at construction time.
 
-Call joint.delete() to remove the constraint.`,
+Call \`joint.delete()\` to remove the constraint.`,
       code: `let tether;
 
 function setup() {
@@ -56,11 +56,11 @@ function draw() {
     {
       id: 'hinge',
       title: "HingeJoint",
-      body: `A HingeJoint pins two sprites at a shared point and lets them rotate around it. Use it for pendulums, swinging doors, and anything that needs to pivot.
+      body: `A \`HingeJoint\` pins two sprites at a shared point and lets them rotate around it. Use it for pendulums, swinging doors, and anything that needs to pivot.
 
-Create it with new HingeJoint(spriteA, spriteB, options). Pass { anchor: { x, y } } in the options to set the pivot point in world coordinates — otherwise it defaults to spriteA's position.
+Create it with \`new HingeJoint(spriteA, spriteB, options)\`. Pass { anchor: { x, y } } in the options to set the pivot point in world coordinates — otherwise it defaults to spriteA's position.
 
-Call joint.delete() to remove the hinge.`,
+Call \`joint.delete()\` to remove the hinge.`,
       code: `function setup() {
   new Canvas(400, 400);
   world.gravity.y = 10;
@@ -83,9 +83,9 @@ function draw() {
 
 stiffness, from 0 to 1, is how hard the hinge tries to stay in the pose it started in. 0 (the default) is floppy. 1 holds a limb up against gravity and springs it back after a hit. Something in between sags a little.
 
-lowerLimit and upperLimit stop the hinge at an angle, in degrees, counted from the starting pose in the same direction as rotation. An elbow that only bends one way is { lowerLimit: 0, upperLimit: 140 }. Set one to null to take that limit off.
+\`lowerLimit\` and \`upperLimit\` stop the hinge at an angle, in degrees, counted from the starting pose in the same direction as rotation. An elbow that only bends one way is { \`lowerLimit\`: 0, \`upperLimit\`: 140 }. Set one to \`null\` to take that limit off.
 
-Pass them in the options, new HingeJoint(a, b, { stiffness: 0.6, lowerLimit: -45, upperLimit: 45 }), or change them later: elbow.stiffness = 0. joint.angle tells you how far it has turned from the starting pose.
+Pass them in the options, \`new HingeJoint(a, b, { stiffness: 0.6, lowerLimit: -45, upperLimit: 45 })\`, or change them later: \`elbow.stiffness = 0\`. \`joint.angle\` tells you how far it has turned from the starting pose.
 
 Put the anchor where the two parts really meet (a shoulder, a knee). Without one, the pivot is the middle of the first sprite.`,
       code: `let elbow;
@@ -126,11 +126,11 @@ function draw() {
     {
       id: 'slider',
       title: "SliderJoint",
-      body: `A SliderJoint locks two sprites to a single axis of motion and forbids rotation between them. It's perfect for pistons, elevators, and sliding panels.
+      body: `A \`SliderJoint\` locks two sprites to a single axis of motion and forbids rotation between them. It's perfect for pistons, elevators, and sliding panels.
 
-Create it with new SliderJoint(spriteA, spriteB, options). Pass { axis: { x, y } } to set the slide direction — { x: 0, y: 1 } for vertical, { x: 1, y: 0 } for horizontal. Drive the moving sprite with .vel along the axis.
+Create it with \`new SliderJoint(spriteA, spriteB, options)\`. Pass { axis: { x, y } } to set the slide direction — { x: 0, y: 1 } for vertical, { x: 1, y: 0 } for horizontal. Drive the moving sprite with \`.vel\` along the axis.
 
-Call joint.delete() to remove the constraint.`,
+Call \`joint.delete()\` to remove the constraint.`,
       code: `let base, piston;
 
 function setup() {
@@ -161,11 +161,11 @@ function draw() {
     {
       id: 'wheel',
       title: "WheelJoint",
-      body: `WheelJoint is built for vehicles. Pass the chassis as spriteA and the wheel as spriteB. The wheel can travel along an axis (giving you suspension) and spin freely.
+      body: `\`WheelJoint\` is built for vehicles. Pass the chassis as spriteA and the wheel as spriteB. The wheel can travel along an axis (giving you suspension) and spin freely.
 
-Create it with new WheelJoint(chassis, wheel, options). Pass { axis: { x, y } } to set the suspension axis — { x: 0, y: 1 } for vertical suspension.
+Create it with \`new WheelJoint(chassis, wheel, options)\`. Pass { axis: { x, y } } to set the suspension axis — { x: 0, y: 1 } for vertical suspension.
 
-Drive the wheel by setting its angularVelocity each frame. Call joint.delete() to remove the constraint.`,
+Drive the wheel by setting its \`angularVelocity\` each frame. Call \`joint.delete()\` to remove the constraint.`,
       code: `let chassis, wheel;
 
 function setup() {
@@ -196,13 +196,13 @@ function draw() {
     {
       id: 'grabber',
       title: "GrabberJoint",
-      body: `A GrabberJoint pulls a physics sprite toward a target point with a spring force. It's how you drag boxes around in a physics puzzle: the box swings and tumbles on the way instead of teleporting.
+      body: `A \`GrabberJoint\` pulls a physics sprite toward a target point with a spring force. It's how you drag boxes around in a physics puzzle: the box swings and tumbles on the way instead of teleporting.
 
-Create it with new GrabberJoint(anchorSprite, draggedSprite, options). The anchor is any static sprite; the pull starts at the dragged sprite. Pass { maxForce: 200 } to control how strong the pull is — higher values feel snappier.
+Create it with \`new GrabberJoint(anchorSprite, draggedSprite, options)\`. The anchor is any static sprite; the pull starts at the dragged sprite. Pass { \`maxForce\`: 200 } to control how strong the pull is — higher values feel snappier.
 
-Move the target by setting joint.target to a point. grab.target = mouse every frame drags the sprite after the cursor.
+Move the target by setting \`joint.target\` to a point. \`grab.target = mouse\` every frame drags the sprite after the cursor.
 
-Call joint.delete() (or joint.remove()) to let go.`,
+Call \`joint.delete()\` (or \`joint.remove()\`) to let go.`,
       code: `let box, anchor, grab;
 
 function setup() {
@@ -237,20 +237,20 @@ function draw() {
     {
       id: 'every-joint',
       title: "Joint: what every joint shares",
-      body: `Every joint (GlueJoint, DistanceJoint, HingeJoint, SliderJoint, WheelJoint, GrabberJoint) is a Joint. Make one with two different sprites that are both still in the game. If either is not a sprite, or you give the same one twice, you get a plain error.
+      body: `Every joint (\`GlueJoint\`, \`DistanceJoint\`, \`HingeJoint\`, \`SliderJoint\`, \`WheelJoint\`, \`GrabberJoint\`) is a Joint. Make one with two different sprites that are both still in the game. If either is not a sprite, or you give the same one twice, you get a plain error.
 
-joint.delete() takes a joint away, and joint.remove() does the same. sprite.joints lists the joints on a sprite.
+\`joint.delete()\` takes a joint away, and \`joint.remove()\` does the same. \`sprite.joints\` lists the joints on a sprite.
 
-new HingeJoint(spriteA, spriteB, options)
-new DistanceJoint(spriteA, spriteB, options)
-new SliderJoint(spriteA, spriteB, options)
-new WheelJoint(spriteA, spriteB, options)
-new GrabberJoint(spriteA, spriteB, options)
-new GlueJoint(spriteA, spriteB)
+\`new HingeJoint(spriteA, spriteB, options)\`
+\`new DistanceJoint(spriteA, spriteB, options)\`
+\`new SliderJoint(spriteA, spriteB, options)\`
+\`new WheelJoint(spriteA, spriteB, options)\`
+\`new GrabberJoint(spriteA, spriteB, options)\`
+\`new GlueJoint(spriteA, spriteB)\`
 
-Give the two sprites first. Where supported, the optional settings object goes last. GlueJoint only takes the two sprites. anchor is the point in the world where the joint pins the two sprites together, and each kind of joint has its own default for it. lowerLimit and upperLimit belong to HingeJoint: they stop it turning past an angle, in degrees from the pose it started in. maxForce is how hard a GrabberJoint is allowed to pull, and it is 100 unless you say otherwise.
+Give the two sprites first. Where supported, the optional settings object goes last. \`GlueJoint\` only takes the two sprites. anchor is the point in the world where the joint pins the two sprites together, and each kind of joint has its own default for it. \`lowerLimit\` and \`upperLimit\` belong to \`HingeJoint\`: they stop it turning past an angle, in degrees from the pose it started in. \`maxForce\` is how hard a \`GrabberJoint\` is allowed to pull, and it is 100 unless you say otherwise.
 
-In the example, a hinge and a distance joint hold three sprites together. The numbers on screen come from sprite.joints, the list of joints on a sprite. Press the space bar to take away the first joint with joint.delete(), and press R to take away the other one with joint.remove().`,
+In the example, a hinge and a distance joint hold three sprites together. The numbers on screen come from \`sprite.joints\`, the list of joints on a sprite. Press the space bar to take away the first joint with \`joint.delete()\`, and press R to take away the other one with \`joint.remove()\`.`,
       code: `let anchor, middle, ball;
 let hinge, rope;
 

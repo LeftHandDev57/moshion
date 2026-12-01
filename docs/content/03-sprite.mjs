@@ -8,13 +8,13 @@ export default {
     {
       id: 'first-sprite',
       title: "Your first sprite",
-      body: `A Sprite is the basic building block of any moSHion game. Every sprite has a position, a size, and (usually) a physics body that moves and collides automatically.
+      body: `A \`Sprite\` is the basic building block of any moSHion game. Every sprite has a position, a size, and (usually) a physics body that moves and collides automatically.
 
-new Sprite(x, y, width, height)
+\`new Sprite(x, y, width, height)\`
 
-This creates a rectangular sprite centered on (x, y). With no extra argument it's dynamic, meaning gravity pulls it and it bumps into other sprites. Gravity starts at 0, so this one stays where you put it until you set world.gravity.y.
+This creates a rectangular sprite centered on (x, y). With no extra argument it's dynamic, meaning gravity pulls it and it bumps into other sprites. Gravity starts at 0, so this one stays where you put it until you set \`world.gravity.y\`.
 
-Store the sprite in a variable declared outside setup() so update() and draw() can reach it later. Without a reference, you can't move it or check its state.`,
+Store the sprite in a variable declared outside \`setup()\` so \`update()\` and \`draw()\` can reach it later. Without a reference, you can't move it or check its state.`,
       code: `let player;
 
 function setup() {
@@ -30,15 +30,15 @@ function draw() {
     {
       id: 'collider-types',
       title: "Collider types: dynamic, static, kinematic, none",
-      body: `Every sprite has a physics type. You set it by passing a string as the last argument to new Sprite, or later with sprite.collider = '...'.
+      body: `Every sprite has a physics type. You set it by passing a string as the last argument to \`new Sprite\`, or later with \`sprite.collider = '...'\`.
 
 'dynamic' is the default — gravity pulls it, other sprites push it. Use it for players, enemies, projectiles.
 
 'static' never moves and never reacts. Use it for floors, walls, and platforms. 'kinematic' moves only when you set its velocity — gravity ignores it. Use it for moving platforms and doors. 'none' turns physics off entirely — the sprite still draws, but nothing collides with it. Use it for cursors, UI, and decorations. A sprite with collider = 'none' is a sensor: you can still detect overlaps, but there's no physical pushback.
 
-The type works on circles too: new Sprite(x, y, 30, 'static') is a static ball. Capital letters are fine ('Static'), and so is the first letter alone ('s'). A misspelt type such as 'statik' stops the sketch with an error that lists the four real ones, instead of quietly making a dynamic sprite. sprite.body and sprite.physicsType are older names for the same setting.
+The type works on circles too: \`new Sprite(x, y, 30, 'static')\` is a static ball. Capital letters are fine ('Static'), and so is the first letter alone ('s'). A misspelt type such as 'statik' stops the sketch with an error that lists the four real ones, instead of quietly making a dynamic sprite. \`sprite.body\` and \`sprite.physicsType\` are older names for the same setting.
 
-There are also constants for the words: STATIC, DYNAMIC and KINEMATIC are exactly the strings 'static', 'dynamic' and 'kinematic', so s.collider = STATIC is the same as s.collider = 'static'. STA, DYN and KIN are shorter spellings of the same three. The example uses the words in quotes, and the line of text at the top prints all six constants so you can see they are only those strings.`,
+There are also constants for the words: \`STATIC\`, \`DYNAMIC\` and \`KINEMATIC\` are exactly the strings 'static', 'dynamic' and 'kinematic', so \`s.collider = STATIC\` is the same as \`s.collider = 'static'\`. \`STA\`, \`DYN\` and \`KIN\` are shorter spellings of the same three. The example uses the words in quotes, and the line of text at the top prints all six constants so you can see they are only those strings.`,
       code: `let elevator;
 
 function setup() {
@@ -70,15 +70,15 @@ function drawTop() {
     {
       id: 'position-rotation-scale',
       title: "Position, rotation, scale",
-      body: `.x and .y are the center of the sprite, not the top-left corner. A sprite at (200, 200) has its middle at (200, 200).
+      body: `\`.x\` and \`.y\` are the center of the sprite, not the top-left corner. A sprite at (200, 200) has its middle at (200, 200).
 
-.rotation is in degrees. 90 is a quarter turn, 180 is a half turn, 360 is a full turn.
+\`.rotation\` is in degrees. 90 is a quarter turn, 180 is a half turn, 360 is a full turn.
 
-.scale grows or shrinks how the sprite is drawn: sprite.scale = 2 doubles it both ways, and sprite.scale.x and sprite.scale.y stretch one way at a time. The physics body stays the size you created it at, so very large scale values can look strange when the sprite collides.
+\`.scale\` grows or shrinks how the sprite is drawn: \`sprite.scale = 2\` doubles it both ways, and \`sprite.scale.x\` and \`sprite.scale.y\` stretch one way at a time. The physics body stays the size you created it at, so very large scale values can look strange when the sprite collides.
 
-sprite.scaleBy(2) multiplies the scale you have now instead of replacing it, so calling it three times with 1.25 makes the sprite 1.25 × 1.25 × 1.25 times bigger. Like .scale it only changes how the sprite is drawn.
+\`sprite.scaleBy(2)\` multiplies the scale you have now instead of replacing it, so calling it three times with 1.25 makes the sprite 1.25 × 1.25 × 1.25 times bigger. Like \`.scale\` it only changes how the sprite is drawn.
 
-sprite.pos holds .x and .y together. Give it a pair like createVector(100, 220) to move the sprite there in one step. sprite.prevPos is where the sprite was at the end of the last frame, and sprite.prevRotation is its angle at the end of the last frame. They are read-only, and useful for working out how far something moved or turned.`,
+\`sprite.pos\` holds \`.x\` and \`.y\` together. Give it a pair like \`createVector(100, 220)\` to move the sprite there in one step. \`sprite.prevPos\` is where the sprite was at the end of the last frame, and \`sprite.prevRotation\` is its angle at the end of the last frame. They are read-only, and useful for working out how far something moved or turned.`,
       code: `let box, spinner;
 
 function setup() {
@@ -123,13 +123,13 @@ function draw() {
     {
       id: 'color-visibility-layer',
       title: "Color, visibility, and layer",
-      body: `.color sets the fill. You can use CSS names ('red'), hex ('#ff8800'), or rgb strings.
+      body: `\`.color\` sets the fill. You can use CSS names ('red'), hex ('#ff8800'), or rgb strings.
 
-.stroke is the outline color and .strokeWeight is its thickness in pixels. Set strokeWeight to 0 for no outline.
+\`.stroke\` is the outline color and \`.strokeWeight\` is its thickness in pixels. Set \`strokeWeight\` to 0 for no outline.
 
-.visible = false hides a sprite without removing it — physics still runs. .layer controls draw order — higher layer values draw on top.
+\`.visible = false\` hides a sprite without removing it — physics still runs. \`.layer\` controls \`draw\` order — higher layer values \`draw\` on top.
 
-.opacity fades a sprite from 0 (invisible) to 1 (fully solid, the default) — good for a hit-flash, a fade-out before delete(), or a ghosted preview. .debug = true draws the sprite's actual physics collider as a lime outline, which is the fastest way to check whether the shape you're seeing matches the shape you're colliding with.`,
+\`.opacity\` fades a sprite from 0 (invisible) to 1 (fully solid, the default) — good for a hit-flash, a fade-out before \`delete()\`, or a ghosted preview. \`.debug = true\` draws the sprite's actual physics collider as a lime outline, which is the fastest way to check whether the shape you're seeing matches the shape you're colliding with.`,
       code: `function setup() {
   new Canvas(400, 400);
   world.gravity.y = 0;
@@ -157,18 +157,18 @@ function draw() {
     {
       id: 'shape-options',
       title: "Shape options",
-      body: `new Sprite(x, y)
-new Sprite(x, y, diameter)
-new Sprite(x, y, width, height)
-new Sprite(x, y, width, height, collider)
+      body: `\`new Sprite(x, y)\`
+\`new Sprite(x, y, diameter)\`
+\`new Sprite(x, y, width, height)\`
+\`new Sprite(x, y, width, height, collider)\`
 
 Two numbers make a 50×50 square, three make a circle, and four make a rectangle. Every form places the center at (x, y). Add a collider such as 'static' after the numbers to choose how the sprite behaves in physics.
 
-new Sprite() with no numbers at all makes a 50×50 square in the middle of what the camera shows.
+\`new Sprite()\` with no numbers at all makes a 50×50 square in the middle of what the camera shows.
 
-You can change the size later: .w and .h (or .width and .height, or .diameter for a circle) resize the sprite AND its collider, so what you see is what bumps into things. On a circle, setting either .w or .h sets both, because a circle has one size. .scale is different: it only changes how the sprite is drawn.
+You can change the size later: \`.w\` and \`.h\` (or \`.width\` and \`.height\`, or \`.diameter\` for a circle) resize the sprite AND its collider, so what you see is what bumps into things. On a circle, setting either \`.w\` or \`.h\` sets both, because a circle has one size. \`.scale\` is different: it only changes how the sprite is drawn.
 
-You can read .shape to check whether a sprite is 'circle' or 'rect', and set it to switch ('box' means the same as 'rect').`,
+You can read \`.shape\` to check whether a sprite is 'circle' or 'rect', and set it to switch ('box' means the same as 'rect').`,
       code: `let ball;
 
 function setup() {
@@ -204,11 +204,11 @@ function draw() {
       title: "Size names: w, h, d, r and friends",
       body: `A sprite's size has several names, and they all change the same thing. Use whichever one reads best.
 
-.w and .h are the width and height. .hw and .hh are half of them, and .halfWidth and .halfHeight are longer spellings of .hw and .hh. They are handy when you want the distance from the middle to an edge.
+\`.w\` and \`.h\` are the width and height. \`.hw\` and \`.hh\` are half of them, and \`.halfWidth\` and \`.halfHeight\` are longer spellings of \`.hw\` and \`.hh\`. They are handy when you want the distance from the middle to an edge.
 
-.d is the diameter of a circle, how far it is across. .r and .radius are half of that, the distance from the middle to the edge. Set any of them and the other two follow.
+\`.d\` is the diameter of a circle, how far it is across. \`.r\` and \`.radius\` are half of that, the distance from the middle to the edge. Set any of them and the other two follow.
 
-Setting a size changes the collider too, so the shape you see is the shape that bumps into things. The example prints one of each name for the box and the ball. Every 60 frames the box gets wider (.w) and taller (.hh) and the ball's radius (.r) grows. Every 120 frames .halfWidth, .halfHeight and .radius are set back to the starting sizes, so the shapes go back to how they began and then grow again.`,
+Setting a size changes the collider too, so the shape you see is the shape that bumps into things. The example prints one of each name for the box and the ball. Every 60 frames the box gets wider (\`.w\`) and taller (\`.hh\`) and the ball's radius (\`.r\`) grows. Every 120 frames \`.halfWidth\`, \`.halfHeight\` and \`.radius\` are set back to the starting sizes, so the shapes go back to how they began and then grow again.`,
       code: `let box, ball;
 
 function setup() {
@@ -251,11 +251,11 @@ function drawTop() {
     {
       id: 'speed-direction',
       title: "Speed, direction, and moveTowards",
-      body: `.speed and .direction are another way to read and set .vel, in polar form instead of x/y. .speed is how fast the sprite is moving (pixels per frame, always 0 or positive — a negative speed just points direction the other way). .direction is the heading in degrees, where 0 points right, 90 points down, matching .rotation's convention.
+      body: `\`.speed\` and \`.direction\` are another way to read and set \`.vel\`, in polar form instead of x/y. \`.speed\` is how fast the sprite is moving (pixels per frame, always 0 or positive — a negative speed just points direction the other way). \`.direction\` is the heading in degrees, where 0 points right, 90 points down, matching \`.rotation\`'s convention.
 
-Setting .speed keeps the current direction; setting .direction keeps the current speed. That makes "turn without slowing down" or "speed up without turning" a one-line change instead of redoing the vector math.
+Setting \`.speed\` keeps the current direction; setting \`.direction\` keeps the current speed. That makes "turn without slowing down" or "speed up without turning" a one-line change instead of redoing the vector math.
 
-sprite.moveTowards(x, y, tracking) nudges a sprite toward a point without touching physics at all — each call moves it tracking (default 0.1, so 10%) of the remaining distance. Call it once per update() frame for a smooth chase that naturally slows down as it arrives.`,
+\`sprite.moveTowards(x, y, tracking)\` nudges a sprite toward a point without touching physics at all — each call moves it tracking (default 0.1, so 10%) of the remaining distance. Call it once per \`update()\` frame for a smooth chase that naturally slows down as it arrives.`,
       code: `let hunter, target;
 
 function setup() {
@@ -284,13 +284,13 @@ function draw() {
     {
       id: 'speed-and-direction-together',
       title: "Setting speed and direction together",
-      body: `sprite.setSpeedAndDirection(speed, direction)
+      body: `\`sprite.setSpeedAndDirection(speed, direction)\`
 
-This sets both at once, speed in pixels per frame, direction in degrees (0 points right, 90 points down). It is the same as setting .speed and .direction one after the other, in one line.
+This sets both at once, speed in pixels per frame, direction in degrees (0 points right, 90 points down). It is the same as setting \`.speed\` and \`.direction\` one after the other, in one line.
 
-sprite.isMoving is true while the sprite has any speed at all and false once it stands still. It is read-only. Use it to switch a walking picture on and off, or to wait until something has stopped.
+\`sprite.isMoving\` is \`true\` while the sprite has any speed at all and \`false\` once it stands still. It is read-only. Use it to switch a walking picture on and off, or to wait until something has stopped.
 
-sprite.speed and sprite.direction can also be read at any time. The example launches a ball, lets drag slow it down, and prints what these say.`,
+\`sprite.speed\` and \`sprite.direction\` can also be read at any time. The example launches a ball, lets drag slow it down, and prints what these say.`,
       code: `let ball;
 
 function setup() {
@@ -333,19 +333,19 @@ function drawTop() {
     {
       id: 'chasing',
       title: "Chasing, fleeing, and pulling",
-      body: `Two questions come first: how far away is it, and which way is it? sprite.distanceTo(other) gives the straight-line distance in pixels, and sprite.angleTo(other) gives the direction in degrees, measured the same way as sprite.rotation. Both take a pair of numbers or anything with x and y — another sprite, or mouse.
+      body: `Two questions come first: how far away is it, and which way is it? \`sprite.distanceTo(other)\` gives the straight-line distance in pixels, and \`sprite.angleTo(other)\` gives the direction in degrees, measured the same way as \`sprite.rotation\`. Both take a pair of numbers or anything with x and y — another sprite, or mouse.
 
-moveTowards has three relatives that work the same way, and all four accept either a pair of numbers or a target with .x and .y — so enemy.moveTowards(player, 0.02) is a complete chase.
+\`moveTowards\` has three relatives that work the same way, and all four accept either a pair of numbers or a target with \`.x\` and \`.y\` — so \`enemy.moveTowards(player, 0.02)\` is a complete chase.
 
-moveTowards(target, tracking) closes that fraction of the remaining gap each call. moveAway(target, repel) is its mirror: it opens the gap by the same fraction. Both set position directly, so they ignore physics — the sprite arrives no matter what is in the way.
+\`moveTowards\`(target, tracking) closes that fraction of the remaining gap each call. \`moveAway\`(target, repel) is its mirror: it opens the gap by the same fraction. Both set position directly, so they ignore physics — the sprite arrives no matter what is in the way.
 
-attractTo(target, force) works through physics instead, applying a real force in newtons toward the point. The sprite accelerates, keeps its momentum, and bounces off whatever it hits on the way. Use it when the pull should feel like gravity or magnetism rather than a leash. Its mirror, repelFrom, has its own page next.
+\`attractTo\`(target, force) works through physics instead, applying a real force in newtons toward the point. The sprite accelerates, keeps its momentum, and bounces off whatever it hits on the way. Use it when the pull should feel like gravity or magnetism rather than a leash. Its mirror, \`repelFrom\`, has its own page next.
 
-rotateTowards(target, tracking) turns to face a point over several frames by setting a spin speed — unlike rotateTo, which steps or snaps the angle directly. Like rotateTo, it always turns the short way round.
+\`rotateTowards\`(target, tracking) turns to face a point over several frames by setting a spin speed — unlike \`rotateTo\`, which steps or snaps the angle directly. Like \`rotateTo\`, it always turns the short way round.
 
-Passing mouse itself (not mouse.x and mouse.y) is worth doing: the sprite then ignores the cursor until it has actually moved over the canvas, instead of lunging at the top-left corner on the first frame.
+Passing mouse itself (not \`mouse.x\` and \`mouse.y\`) is worth doing: the sprite then ignores the cursor until it has actually moved over the canvas, instead of lunging at the top-left corner on the first frame.
 
-The example prints distanceTo and angleTo: the gold sprite runs from the cursor, and the red one chases it and turns to face it.`,
+The example prints \`distanceTo\` and \`angleTo\`: the gold sprite runs from the cursor, and the red one chases it and turns to face it.`,
       code: `let hunter, prey, magnet;
 
 function setup() {
@@ -389,11 +389,11 @@ function drawTop() {
     {
       id: 'repel-and-face',
       title: "Pushing away and turning to face",
-      body: `repelFrom(target, force) is the mirror of attractTo. It works through physics, applying a real force in newtons away from the point, so the sprite accelerates, keeps its momentum and bounces off whatever it hits. Pass mouse itself and the sprite ignores the cursor until it has moved over the canvas.
+      body: `\`repelFrom\`(target, force) is the mirror of \`attractTo\`. It works through physics, applying a real force in newtons away from the point, so the sprite accelerates, keeps its momentum and bounces off whatever it hits. Pass mouse itself and the sprite ignores the cursor until it has moved over the canvas.
 
-Two helpers answer "how far must I turn?". sprite.angleToFace(target) is the turn needed to face the target, in degrees, positive or negative, the short way round. sprite.rotationToFace(target) is the absolute rotation that would face it, ready to assign to .rotation.
+Two helpers answer "how far must I turn?". \`sprite.angleToFace(target)\` is the turn needed to face the target, in degrees, positive or negative, the short way round. \`sprite.rotationToFace(target)\` is the absolute rotation that would face it, ready to assign to \`.rotation\`.
 
-In the example the purple ball is pushed away from your cursor with repelFrom, and drag slows it down again. The red arrow snaps to face the gold dot with rotationToFace. The blue arrow turns a tenth of the way each frame with angleToFace, so it trails behind, and the text prints how many degrees it still has to turn.`,
+In the example the purple ball is pushed away from your cursor with \`repelFrom\`, and drag slows it down again. The red arrow snaps to face the gold dot with \`rotationToFace\`. The blue arrow turns a tenth of the way each frame with \`angleToFace\`, so it trails behind, and the text prints how many degrees it still has to turn.`,
       code: `let pusher, snapper, easer, dot;
 
 function setup() {
@@ -452,7 +452,7 @@ function drawTop() {
     {
       id: 'angular-velocity',
       title: "Angular velocity",
-      body: `sprite.angularVelocity is the rotation speed in degrees per frame. Positive spins clockwise, negative spins counter-clockwise.
+      body: `\`sprite.angularVelocity\` is the rotation speed in degrees per frame. Positive spins clockwise, negative spins counter-clockwise.
 
 You can read it to see how fast a sprite is spinning, or write it to give a sprite a spin kick — like a pendulum that gets pushed on a mouse click. The value is in degrees per frame, just as vel is in pixels per frame.`,
       code: `let rod, anchor;
@@ -481,9 +481,9 @@ function draw() {
     {
       id: 'rotate-to',
       title: "rotateTo",
-      body: `sprite.rotateTo(angle, speed) turns a sprite toward angle, in degrees, using the shorter direction. Pass speed to cap how many degrees it turns per call — call it every update() frame and it eases into the target angle instead of snapping. Leave speed out and it snaps immediately, same as setting .rotation directly.
+      body: `\`sprite.rotateTo(angle, speed)\` turns a sprite toward angle, in degrees, using the shorter direction. Pass speed to cap how many degrees it turns per call — call it every \`update()\` frame and it eases into the target angle instead of snapping. Leave speed out and it snaps immediately, same as setting \`.rotation\` directly.
 
-It returns a Promise, so await sprite.rotateTo(90) works if you like that style — but the rotation itself already happened by the time you'd await it, so most lesson code just calls it and moves on.`,
+It returns a Promise, so await \`sprite.rotateTo(90)\` works if you like that style — but the rotation itself already happened by the time you'd await it, so most lesson code just calls it and moves on.`,
       code: `let turret;
 
 function setup() {
@@ -506,13 +506,13 @@ function draw() {
     {
       id: 'removing',
       title: "Removing and cleaning up sprites",
-      body: `sprite.delete() removes a sprite from the world. After deleting, it stops drawing, stops updating, and its physics body is gone. It also removes itself from every group it belongs to, including allSprites, the group every sprite is in. There is no undo — if you only want to hide a sprite, set .visible = false instead.
+      body: `\`sprite.delete()\` removes a sprite from the world. After deleting, it stops drawing, stops updating, and its physics body is gone. It also removes itself from every group it belongs to, including \`allSprites\`, the group every sprite is in. There is no undo — if you only want to hide a sprite, set \`.visible = false\` instead.
 
-Watch out for group.remove(sprite): it only takes the sprite out of that group. coins.remove(c) leaves the coin on screen, still drawing and still bumping into things, and the console says so the first time. To get rid of a coin, call it on the coin itself: c.delete() (c.remove() is the same).
+Watch out for \`group.remove(sprite)\`: it only takes the sprite out of that group. \`coins.remove(c)\` leaves the coin on screen, still drawing and still bumping into things, and the console says so the first time. To get rid of a coin, call it on the coin itself: \`c.delete()\` (\`c.remove()\` is the same).
 
-When you delete sprites while looping through a Group, iterate a copy with [...group]. Otherwise the array shrinks under your feet and you'll skip items.
+When you delete sprites while looping through a \`Group\`, iterate a copy with [...group]. Otherwise the array shrinks under your feet and you'll skip items.
 
-Two read-only helpers describe a sprite's place in the game. sprite.removed is true once the sprite has been deleted, so code that still holds on to it can check before using it. sprite.groups is a list of every group the sprite is in (allSprites is always one of them). It is a copy, so changing it does nothing to the sprite. The example prints both: groups for the newest bullet, and removed for the first bullet.`,
+Two read-only helpers describe a sprite's place in the game. \`sprite.removed\` is \`true\` once the sprite has been deleted, so code that still holds on to it can check before using it. \`sprite.groups\` is a list of every group the sprite is in (\`allSprites\` is always one of them). It is a copy, so changing it does nothing to the sprite. The example prints both: groups for the newest bullet, and removed for the first bullet.`,
       code: `let bullets, newest, oldest;
 
 function setup() {
@@ -558,13 +558,13 @@ function draw() {
       title: "Sprite switches: screenSpace, visualOnly, autoUpdate",
       body: `Some sprite settings are on/off switches for how a sprite takes part in the game.
 
-sprite.screenSpace = true pins a sprite to the screen instead of the world. It ignores the camera and draws after everything else, which is what you want for a score badge or a health bar. sprite.canvasPos is the sprite's position in screen pixels with the camera taken out, so you can see where it really is on the canvas. It is read-only. For a sprite that is not pinned, canvasPos changes whenever the camera moves.
+\`sprite.screenSpace = true\` pins a sprite to the screen instead of the world. It ignores the camera and draws after everything else, which is what you want for a score badge or a health bar. \`sprite.canvasPos\` is the sprite's position in screen pixels with the camera taken out, so you can see where it really is on the canvas. It is read-only. For a sprite that is not pinned, \`canvasPos\` changes whenever the camera moves.
 
-sprite.visualOnly = true leaves the sprite drawn but takes it out of the physics. Nothing bumps into it, and gravity does not pull it. Set it back to false and it returns to the simulation. It is the same switch as sprite.physicsEnabled read the other way round: visualOnly = true means physicsEnabled = false.
+\`sprite.visualOnly = true\` leaves the sprite drawn but takes it out of the physics. Nothing bumps into it, and gravity does not pull it. Set it back to \`false\` and it returns to the simulation. It is the same switch as \`sprite.physicsEnabled\` read the other way round: \`visualOnly\` = \`true\` means \`physicsEnabled\` = \`false\`.
 
-sprite.autoUpdate = false stops that sprite's own update() function from running each frame. The sprite still draws and still moves with whatever speed it has.
+\`sprite.autoUpdate = false\` stops that sprite's own \`update()\` function from running each frame. The sprite still draws and still moves with whatever speed it has.
 
-In the example the camera follows the red worker, so the world scrolls past while the gold badge stays in its corner. The text prints the purple ghost's canvasPos, which changes as the camera moves. Press the mouse to flip visualOnly on the ghost and autoUpdate on the worker, and read the labels.`,
+In the example the camera follows the red worker, so the world scrolls past while the gold badge stays in its corner. The text prints the purple ghost's \`canvasPos\`, which changes as the camera moves. Press the mouse to flip \`visualOnly\` on the ghost and \`autoUpdate\` on the worker, and read the labels.`,
       code: `let badge, ghost, worker;
 
 function setup() {

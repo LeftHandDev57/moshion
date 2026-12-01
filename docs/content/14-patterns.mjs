@@ -8,9 +8,9 @@ export default {
     {
       id: 'top-down',
       title: "Top-down movement",
-      body: `For top-down games, keep world.gravity.y at 0 (where it starts) so nothing falls. Writing world.gravity.y = 0 in setup() anyway makes that choice plain to a reader. Move the player by writing to vel.x and vel.y based on the arrow keys.
+      body: `For top-down games, keep \`world.gravity.y\` at 0 (where it starts) so nothing falls. Writing \`world.gravity.y = 0\` in \`setup()\` anyway makes that choice plain to a reader. Move the player by writing to \`vel.x\` and \`vel.y\` based on the arrow keys.
 
-Clamp the player's position to the canvas edges each frame so it can't leave the screen. A simple Math.max / Math.min pair handles this.
+Clamp the player's position to the canvas edges each frame so it can't leave the screen. A simple \`Math.max\` / \`Math.min\` pair handles this.
 
 Setting vel to 0 when no key is pressed gives a snappy, arcade feel. For drifty movement, leave vel alone and add small amounts instead.`,
       code: `let player;
@@ -50,11 +50,11 @@ function draw() {
     {
       id: 'platformer-jump',
       title: "Platformer jump",
-      body: `A platformer needs gravity, a ground-check, and edge-triggered jump input. Keep the ground sprite in a variable so you can test player.colliding(ground) before jumping.
+      body: `A platformer needs gravity, a ground-check, and edge-triggered jump input. Keep the ground sprite in a variable so you can test \`player.colliding(ground)\` before jumping.
 
-Use kb.pressing for continuous left/right motion, and kb.presses(' ') for the jump so one tap equals one jump.
+Use \`kb.pressing\` for continuous left/right motion, and \`kb.presses(' ')\` for the jump so one tap equals one jump.
 
-For a double jump, or a jump that a wall cannot hand back, set player.maxJumps = 2 and call player.jump(ground): the next page.`,
+For a double jump, or a jump that a wall cannot hand back, set \`player.maxJumps = 2\` and call \`player.jump(ground)\`: the next page.`,
       code: `let player, ground;
 
 function setup() {
@@ -86,13 +86,13 @@ function draw() {
     {
       id: 'double-jumps',
       title: "Double jumps",
-      body: `A sprite can count its own jumps. Set player.maxJumps = 2 and it may jump twice before it has to land again: 1 (the default) is an ordinary jump, 3 a triple jump. Set it in setup(), after the sprite has its size.
+      body: `A sprite can count its own jumps. Set \`player.maxJumps = 2\` and it may jump twice before it has to land again: 1 (the default) is an ordinary jump, 3 a triple jump. Set it in \`setup()\`, after the sprite has its size.
 
-player.jump(ground) in update() does the jump, but only while one is left. It gives back true when it jumped and false when it did not. ground is what the player jumps off, the same way player.colliding(ground) names it: a sprite, or a group such as platforms. Landing on it gives every jump back; landing on anything else (a crate, an enemy's head) does not. player.jump() with nothing in the brackets counts anything solid as ground. The player does not have to be touching ground to jump: with maxJumps 2 the second jump is in mid-air.
+\`player.jump(ground)\` in \`update()\` does the jump, but only while one is left. It gives back \`true\` when it jumped and \`false\` when it did not. ground is what the player jumps off, the same way \`player.colliding(ground)\` names it: a sprite, or a group such as platforms. Landing on it gives every jump back; landing on anything else (a crate, an enemy's head) does not. \`player.jump()\` with nothing in the brackets counts anything solid as ground. The player does not have to be touching ground to jump: with \`maxJumps\` 2 the second jump is in mid-air.
 
-player.jumpsLeft is how many jumps are left, and player.onGround is true while ground is under the sprite's feet. A wall beside it does not count, and neither does a coin or anything else with collider 'none'. Walking off a ledge uses up the first jump, so with maxJumps 1 there is no jumping in mid-air.
+\`player.jumpsLeft\` is how many jumps are left, and \`player.onGround\` is \`true\` while ground is under the sprite's feet. A wall beside it does not count, and neither does a coin or anything else with collider 'none'. Walking off a ledge uses up the first jump, so with \`maxJumps\` 1 there is no jumping in mid-air.
 
-player.jumpPower is how high it jumps. 1 (the default) is a normal jump of about 120 pixels, 2 is twice as high, and 0.5 is half as high. It is the same height whatever world.gravity.y is: moSHion works out how fast the jump has to start. Change any of them later: player.maxJumps = 3 after a power-up, and player.jumpsLeft = player.maxJumps gives every jump back, even in mid-air.`,
+\`player.jumpPower\` is how high it jumps. 1 (the default) is a normal jump of about 120 pixels, 2 is twice as high, and 0.5 is half as high. It is the same height whatever \`world.gravity.y\` is: moSHion works out how fast the jump has to start. Change any of them later: \`player.maxJumps = 3\` after a power-up, and \`player.jumpsLeft = player.maxJumps\` gives every jump back, even in mid-air.`,
       code: `let player, platforms;
 
 function setup() {
@@ -144,9 +144,9 @@ function drawTop() {
     {
       id: 'projectiles',
       title: "Projectiles from a player",
-      body: `Keep bullets in a Group so they share defaults and are easy to iterate. Setting group defaults (color, diameter, collider) once saves repeating yourself each spawn.
+      body: `Keep bullets in a \`Group\` so they share defaults and are easy to iterate. Setting group defaults (color, diameter, collider) once saves repeating yourself each spawn.
 
-Spawn a new bullet with new bullets.Sprite(x, y) when the fire key is pressed. Give it a velocity so it flies across the screen.
+Spawn a new bullet with \`new bullets.Sprite(x, y)\` when the fire key is pressed. Give it a velocity so it flies across the screen.
 
 Remove bullets once they leave the canvas — otherwise they pile up and slow the sketch down. Iterate a copy with [...bullets] so removing doesn't break the loop.`,
       code: `let player, bullets;
@@ -193,9 +193,9 @@ function draw() {
       title: "Score and timer HUD",
       body: `Use plain variables to track game state: one for score, one for the remaining time. Increase the score when the player overlaps a collectible, and remove the collectible so it doesn't re-trigger.
 
-Convert frameCount into seconds by dividing by 60 (the default frame rate). Math.max(0, ...) stops the timer clamping into negative numbers.
+Convert \`frameCount\` into seconds by dividing by 60 (the default frame rate). \`Math.max(0, ...)\` stops the timer clamping into negative numbers.
 
-Write the score and the time in drawTop(), not draw(). drawTop() runs last, on top of every sprite, with the camera switched off, so a sprite never covers the words and (14, 26) stays in the corner when the camera scrolls ("HUDs that don't scroll" in Text & HUD has more).`,
+Write the score and the time in \`drawTop()\`, not \`draw()\`. \`drawTop()\` runs last, on top of every sprite, with the camera switched off, so a sprite never covers the words and (14, 26) stays in the corner when the camera scrolls ("HUDs that don't scroll" in \`Text\` & HUD has more).`,
       code: `let player, coins;
 let score = 0;
 const LIMIT = 20;
@@ -254,11 +254,11 @@ function drawTop() {
     {
       id: 'timers',
       title: "Timers: every and after",
-      body: `every(frames, fn) calls a function every so many frames, and after(frames, fn) calls it once, that many frames from now. At 60 frames a second, every(60, spawn) runs spawn about once a second.
+      body: `\`every(frames, fn)\` calls a function every so many frames, and \`after(frames, fn)\` calls it once, that many frames from now. At 60 frames a second, \`every(60, spawn)\` runs spawn about once a second.
 
-They count frames, not seconds, so they stay in step with frameCount: every(60, spawn) made in setup() fires on exactly the frames where frameCount % 60 === 0 is true. They pause when the sketch stops with noLoop().
+They count frames, not seconds, so they stay in step with \`frameCount\`: \`every(60, spawn)\` made in \`setup()\` fires on exactly the frames where \`frameCount\` % 60 === 0 is \`true\`. They pause when the sketch stops with \`noLoop()\`.
 
-Both give back a timer you can keep in a variable and stop() later: const t = every(30, blink); ... t.stop(); timer.active tells you whether it is still going (an after() timer stops being active once it has fired).`,
+Both give back a timer you can keep in a variable and \`stop()\` later: const t = \`every(30, blink)\`; ... \`t.stop()\`; \`timer.active\` tells you whether it is still going (an \`after()\` timer stops being active once it has fired).`,
       code: `let pipes;
 let spawner;
 
@@ -299,7 +299,7 @@ function draw() {
       title: "Scene/state switching",
       body: `A single state variable is enough for most small games. Use strings like 'menu', 'play', and 'gameover' — they're easy to read in if/else branches.
 
-In update(), branch on state to handle input for that scene only. In draw(), branch on state to render the right screen. Changing state is just state = 'play'.
+In \`update()\`, branch on state to handle input for that scene only. In \`draw()\`, branch on state to render the right screen. Changing state is just state = 'play'.
 
 Keep scene-specific sprites hidden or disabled when not in that scene. The simplest approach is to only create them when entering 'play' and remove them when leaving.`,
       code: `let state = 'menu';

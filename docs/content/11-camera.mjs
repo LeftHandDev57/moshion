@@ -8,11 +8,11 @@ export default {
     {
       id: 'following',
       title: "Following a target",
-      body: `The camera controls which part of the world is visible. camera.x and camera.y are the viewport's center in world coordinates.
+      body: `The camera controls which part of the world is visible. \`camera.x\` and \`camera.y\` are the viewport's center in world coordinates.
 
-The simplest follow is to snap the camera to the player each frame: camera.x = player.x. It works, but the view jitters on every tiny movement.
+The simplest follow is to snap the camera to the player each frame: \`camera.x = player.x\`. It works, but the view jitters on every tiny movement.
 
-A soft follow eases the camera toward the player with a catch-up factor: camera.x += (player.x - camera.x) * 0.1. Smaller factors feel floaty; larger factors feel snappy. 0.1 is a good starting point.`,
+A soft follow eases the camera toward the player with a catch-up factor: \`camera.x\` += (\`player.x\` - \`camera.x\`) * 0.1. Smaller factors feel floaty; larger factors feel snappy. 0.1 is a good starting point.`,
       code: `let player;
 
 function setup() {
@@ -49,11 +49,11 @@ function draw() {
     {
       id: 'camera-off',
       title: "camera.off() and camera.on()",
-      body: `camera.off() makes everything you draw after it ignore the camera, so it stays put on the screen. camera.on() puts the camera back, and the world scrolls again. Use off() before drawing a score or a health bar and on() when you are done. A sprite with screenSpace = true does the same thing for itself.
+      body: `\`camera.off()\` makes everything you \`draw\` after it ignore the camera, so it stays put on the screen. \`camera.on()\` puts the camera back, and the world scrolls again. Use \`off()\` before drawing a score or a health bar and \`on()\` when you are done. A sprite with \`screenSpace\` = \`true\` does the same thing for itself.
 
-camera.isActive tells you which way it is set right now: true while the camera is on (the default), false between camera.off() and camera.on().
+\`camera.isActive\` tells you which way it is set right now: \`true\` while the camera is on (the default), \`false\` between \`camera.off()\` and \`camera.on()\`.
 
-In the example the camera follows the player along a row of posts. The grey bar is drawn between camera.off() and camera.on(), so it stays in the corner. The row of gold dots is drawn after camera.on(), so it scrolls past as the player moves. The two lines under the bar print camera.isActive as it was read while drawing the bar and while drawing the dots.`,
+In the example the camera follows the player along a row of posts. The grey bar is drawn between \`camera.off()\` and \`camera.on()\`, so it stays in the corner. The row of gold dots is drawn after \`camera.on()\`, so it scrolls past as the player moves. The two lines under the bar print \`camera.isActive\` as it was read while drawing the bar and while drawing the dots.`,
       code: `let player;
 let hudActive = true;
 let worldActive = false;

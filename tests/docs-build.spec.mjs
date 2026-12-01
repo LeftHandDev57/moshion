@@ -21,16 +21,18 @@ const dts = readFileSync(new URL('../docs/moshion.d.ts', import.meta.url), 'utf8
 const { blocks, globals } = parseTypings(dts);
 const ref = buildReference(dts);
 const refText = ref.pages.map((p) => p.body).join('\n');
+const plainReference = refText.replaceAll('\`', '');
 const missing = [];
-for (const g of globals) if (!new RegExp(`(^|\\n)${g.name}[(:]`).test(refText)) missing.push(g.name);
-for (const b of blocks) for (const m of b.members) if (!refText.includes(`.${m.name}`)) missing.push(`${b.name}.${m.name}`);
+for (const g of globals) if (!new RegExp(`(^|\\n)${g.name}[(:]`).test(plainReference)) missing.push(g.name);
+for (const b of blocks) for (const m of b.members) if (!plainReference.includes(`.${m.name}`)) missing.push(`${b.name}.${m.name}`);
 check('D3 the reference lists every visible name in moshion.d.ts', missing.length === 0, missing.slice(0, 20));
 check('D4 the parser finds the main types', ['Sprite', 'Group', 'World', 'Kb', 'Mouse', 'Sound', 'Ani'].every((n) => blocks.some((b) => b.name === n)), blocks.map((b) => b.name));
 check('D5 the parser reads functions and constants', globals.some((g) => g.name === 'createVector' && g.kind === 'function') && globals.some((g) => g.name === 'DEGREES' && g.kind === 'const'));
-check('D6 old names land on the "Old names" page with their replacement', /kb\.pressed: .*presses/.test(ref.pages.find((p) => p.id === 'old-names').body));
+check('D6 old names land on the "Old names" page with their replacement', /`kb\.pressed`: .*presses/.test(ref.pages.find((p) => p.id === 'old-names').body));
 check('D7 a description stops at a sentence, never inside ".rotation"', shortDoc('Degrees per frame, same turning direction as .rotation.') === 'Degrees per frame, same turning direction as .rotation.');
 
-const props = ref.pages.map((p) => p.body).join('\n');
+const props = plainReference;
+check('Reference commands use inline code', ['sprite.texture', 'sprite.texture.loop', 'group.scale', 'textureNames()', 'DEGREES'].every((command) => refText.includes('`' + command + '`:')));
 check('D8 a get/set accessor is listed as a property, never as a call (sprite.texture, sprite.texture.loop, group.scale)',
   ['sprite.texture:', 'sprite.texture.loop:', 'group.scale:'].every((s) => props.includes(s)) &&
   !/sprite\.texture\(|sprite\.texture\.loop\(|group\.scale\(/.test(props));

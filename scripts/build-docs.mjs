@@ -171,10 +171,12 @@ const PAGES = [
   { id: 'helpers', title: 'Vectors, timers and the canvas', types: [['Vector', 'v'], ['Vec2', 'v'], ['FrameTimer', 'timer'], ['Canvas', 'canvas']] },
 ];
 
+const inlineCode = (text) => '\`' + text + '\`';
+
 function entryLine(e, prefix) {
   const call = e.kind === 'method' || e.kind === 'function'
-    ? e.params.map((p) => `${prefix}${e.name}(${p.join(', ')})`).join(' or ')
-    : `${prefix}${e.name}`;
+    ? e.params.map((p) => inlineCode(`${prefix}${e.name}(${p.join(', ')})`)).join(' or ')
+    : inlineCode(`${prefix}${e.name}`);
   return `${call}: ${shortDoc(e.doc) || 'No description yet.'}`;
 }
 
@@ -192,7 +194,7 @@ export function buildReference(dtsText) {
       placed.add(type);
       const live = [];
       for (const m of b.members) {
-        if (m.deprecated) { old.push(`${as}.${m.name}: ${m.deprecated}`); continue; }
+        if (m.deprecated) { old.push(`${inlineCode(`${as}.${m.name}`)}: ${m.deprecated}`); continue; }
         live.push(entryLine(m, `${as}.`));
       }
       if (!live.length) continue;
@@ -205,7 +207,7 @@ export function buildReference(dtsText) {
 
   const fns = [], consts = [];
   for (const g of globals) {
-    if (g.deprecated) { old.push(`${g.name}: ${g.deprecated}`); continue; }
+    if (g.deprecated) { old.push(`${inlineCode(g.name)}: ${g.deprecated}`); continue; }
     (g.kind === 'function' ? fns : consts).push(entryLine(g, ''));
   }
   pages.unshift({

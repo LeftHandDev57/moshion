@@ -10,18 +10,18 @@ export default {
       title: "colliding vs overlapping",
       body: `There are two ways sprites can interact. Colliding is physical contact — the sprites push each other and bounce. Overlapping is just bounding-box intersection — the sprites pass through each other but you can still detect the touch.
 
-Dynamic and static sprites collide by default. To let one sprite pass through another without stopping, set its .collider to 'none' — the sprite still draws and you can still test for overlap, but there's no physical pushback.
+Dynamic and static sprites collide by default. To let one sprite pass through another without stopping, set its \`.collider\` to 'none' — the sprite still draws and you can still test for overlap, but there's no physical pushback.
 
 Use colliding for ground checks, walls, and enemies that block the player. Use overlapping for coins, goal zones, power-ups, and other triggers that shouldn't shove the player.
 
-overlaps() is a question you ask, not a setting you turn on. a.overlaps(b) answers "are these touching right now?" and changes nothing, so calling it once in setup() does not make a and b pass through each other (in p5play it does). To let a coin, a pickup or a bullet pass through, set its collider to 'none'; then ask overlaps() or overlapping() every frame in update() to find out when something reaches it.
+\`overlaps()\` is a question you ask, not a setting you turn on. \`a.overlaps(b)\` answers "are these touching right now?" and changes nothing, so calling it once in \`setup()\` does not make a and b pass through each other (in p5play it does). To let a coin, a pickup or a bullet pass through, set its collider to 'none'; then ask \`overlaps()\` or \`overlapping()\` every frame in \`update()\` to find out when something reaches it.
 
 The six questions follow one pattern. The -s word is the first frame, the -ing word counts frames while it lasts, and the -ed word is the frame it ends:
 
-collides(b), colliding(b), collided(b) — the physical bodies touching.
-overlaps(b), overlapping(b), overlapped(b) — the shapes overlapping, whatever the colliders.
+\`collides(b)\`, \`colliding(b)\`, \`collided(b)\` — the physical bodies touching.
+\`overlaps(b)\`, \`overlapping(b)\`, \`overlapped(b)\` — the shapes overlapping, whatever the colliders.
 
-overlaps() is the one exception: it is true on every frame the two overlap, not only the first. For the first frame only, ask overlapping(b) === 1.
+\`overlaps()\` is the one exception: it is \`true\` on every frame the two overlap, not only the first. For the first frame only, ask \`overlapping(b)\` === 1.
 
 In the example, press the right arrow to walk the blue box right. It passes through the gold zone, which turns lime while they overlap, and then stops at the grey wall, because the two of them collide.`,
       code: `let player, wall, zone;
@@ -64,11 +64,11 @@ function draw() {
     {
       id: 'overlap-callbacks',
       title: "Overlap callbacks",
-      body: `sprite.overlaps(other) returns true if the two sprites intersect (bounding-box math for rectangles, real circle-distance math for two circles). Pass a Group and it returns true if any member overlaps.
+      body: `\`sprite.overlaps(other)\` returns \`true\` if the two sprites intersect (bounding-box math for rectangles, real circle-distance math for two circles). Pass a \`Group\` and it returns \`true\` if any member overlaps.
 
-sprite.overlaps(target, callback)
+\`sprite.overlaps(target, callback)\`
 
-The target is a sprite or a group. The callback receives the sprite doing the check and the sprite it found, in that order. It runs once per overlapping pair. The check goes through a copy of the group, so it is safe to delete sprites inside the callback. In the example, player.overlaps(coins, collectCoin) runs collectCoin for each coin the player touches.`,
+The target is a sprite or a group. The callback receives the sprite doing the check and the sprite it found, in that order. It runs once per overlapping pair. The check goes through a copy of the group, so it is safe to delete sprites inside the callback. In the example, \`player.overlaps(coins, collectCoin)\` runs collectCoin for each coin the player touches.`,
       code: `let player, coins;
 let score = 0;
 
@@ -121,11 +121,11 @@ function draw() {
     {
       id: 'groups',
       title: "Collisions with groups",
-      body: `The collision functions work against a single sprite or a whole Group. player.colliding(enemies) returns a truthy number (a running frame count) while the player touches any sprite in the enemies group.
+      body: `The collision functions work against a single sprite or a whole \`Group\`. \`player.colliding(enemies)\` returns a truthy number (a running frame count) while the player touches any sprite in the enemies group.
 
-colliding() reads the physics engine's own record of what is touching, so it is true only when two solid sprites really push on each other. Use colliding(ground) before a jump to confirm the player is standing on something solid.
+\`colliding()\` reads the physics engine's own record of what is touching, so it is \`true\` only when two solid sprites really push on each other. Use \`colliding(ground)\` before a jump to confirm the player is standing on something solid.
 
-If you need to know which sprite was hit, pass a callback, which works on all six questions: player.collides(enemies, (p, e) => { e.delete(); }). Or iterate the group yourself and test one-by-one. When you delete sprites in response to a hit, loop over [...group] (a copy) so the shrinking group doesn't skip items.`,
+If you need to know which sprite was hit, pass a callback, which works on all six questions: \`player.collides(enemies, (p, e) => { e.delete(); })\`. Or iterate the group yourself and test one-by-one. When you delete sprites in response to a hit, loop over [...group] (a copy) so the shrinking group doesn't skip items.`,
       code: `let player, enemies;
 let hp = 3;
 
@@ -175,15 +175,15 @@ function draw() {
     {
       id: 'ground-sensors',
       title: "Ground sensors",
-      body: `player.colliding(ground) is true whenever the player touches the ground anywhere: standing on it, but also pressed against it from the side or bumping it from below. If the floor, the walls and the ceiling are all one group, a jump check written with colliding() lets the player climb a wall by jumping against it.
+      body: `\`player.colliding(ground)\` is \`true\` whenever the player touches the ground anywhere: standing on it, but also pressed against it from the side or bumping it from below. If the floor, the walls and the ceiling are all one group, a jump check written with \`colliding()\` lets the player climb a wall by jumping against it.
 
-A sensor fixes that. sprite.addSensor(offsetX, offsetY, w, h) adds a box that rides on the sprite and only detects: it pushes nothing and weighs nothing. Put a thin one just under the player's feet, and feet.overlaps(walls) is true only when something is under them.
+A sensor fixes that. \`sprite.addSensor(offsetX, offsetY, w, h)\` adds a box that rides on the sprite and only detects: it pushes nothing and weighs nothing. Put a thin one just under the player's feet, and \`feet.overlaps(walls)\` is \`true\` only when something is under them.
 
 The offsets are measured from the sprite's centre. For a player 40 tall, the feet are 20 below the centre, so a strip 4 tall at offset 21 sits just under them. Make it a little narrower than the player so it doesn't touch a wall beside them.
 
-A sensor has three questions: feet.overlaps(walls) (true or false), feet.overlapping(walls) (how many frames it has been touching) and feet.overlapped(walls) (true on the frame it stops touching: the moment the player leaves the ground). Each takes a callback too, like a sprite's: feet.overlaps(walls, (sensor, wall) => { ... }). In the example, the number of frames on the ground (feet.overlapping) and the number of times you left it (feet.overlapped) are written at the top. feet.remove() takes it off again; deleting the sprite does that too.
+A sensor has three questions: \`feet.overlaps(walls)\` (\`true\` or \`false\`), \`feet.overlapping(walls)\` (how many frames it has been touching) and \`feet.overlapped(walls)\` (\`true\` on the frame it stops touching: the moment the player leaves the ground). Each takes a callback too, like a sprite's: \`feet.overlaps(walls, (sensor, wall) => { ... })\`. In the example, the number of frames on the ground (\`feet.overlapping\`) and the number of times you left it (\`feet.overlapped\`) are written at the top. \`feet.remove()\` takes it off again; deleting the sprite does that too.
 
-Another way to ask "is something under me?" is a ray: world.rayCast(player.x, player.y + 21, player.x, player.y + 27) looks along that short line and gives back what it hits first, or null if nothing is there. It looks straight through sensors and collider 'none' sprites, so a coin under your feet does not count as ground.`,
+Another way to ask "is something under me?" is a ray: \`world.rayCast(player.x, player.y + 21, player.x, player.y + 27)\` looks along that short line and gives back what it hits first, or \`null\` if nothing is there. It looks straight through sensors and collider 'none' sprites, so a coin under your feet does not count as ground.`,
       code: `let player, walls, feet;
 let leaves = 0;
 
@@ -243,17 +243,17 @@ function drawTop() {
     {
       id: 'ray-casting',
       title: "Ray casting",
-      body: `world.rayCast(startX, startY, endX, endY, callback)
+      body: `\`world.rayCast(startX, startY, endX, endY, callback)\`
 
-This casts a ray from one point to another and calls your callback for every physics shape the ray touches. The callback receives (sprite, point, normal, fraction): sprite is the Sprite that was hit (or null), point is the hit position in world pixels, normal is the surface normal (a unit vector pointing away from the surface), and fraction is how far along the ray the hit happened, from 0 to 1.
+This casts a ray from one point to another and calls your callback for every physics shape the ray touches. The callback receives (sprite, point, normal, fraction): sprite is the \`Sprite\` that was hit (or \`null\`), point is the hit position in world pixels, normal is the surface normal (a unit vector pointing away from the surface), and fraction is how far along the ray the hit happened, from 0 to 1.
 
-What you return from the callback controls how the ray continues. Return the fraction you were handed (or a smaller number) to clip the ray there — the standard pattern for finding the single closest hit. Return 0 to stop at the first hit. Return 1 to keep going past every hit (all objects on the line). Return -1 to ignore a hit and keep looking — useful for skipping sprites whose collider is 'none', which rayCast does report: if (sprite && sprite.collider === 'none') { return -1; }. (A sensor made with addSensor() is reported as the sprite it rides on, so that test does not skip it.)
+What you return from the callback controls how the ray continues. Return the fraction you were handed (or a smaller number) to clip the ray there — the standard pattern for finding the single closest hit. Return 0 to stop at the first hit. Return 1 to keep going past every hit (all objects on the line). Return -1 to ignore a hit and keep looking — useful for skipping sprites whose collider is 'none', which \`rayCast\` does report: if (sprite && \`sprite.collider\` === 'none') { return -1; }. (A sensor made with \`addSensor\`() is reported as the sprite it rides on, so that test does not skip it.)
 
 Ray casting is how you build hitscan weapons, line-of-sight checks, aim previews, and anchor-point picking: cast a ray toward a target and read where and what it first touches.
 
-world.rayCast with no callback returns a hit or null. A hit has four things on it: hit.sprite is what the ray touched, hit.point is where, hit.normal is the direction the surface faces at that spot, and hit.fraction is how far along the ray it was, from 0 at the start to 1 at the end.
+\`world.rayCast\` with no callback returns a hit or \`null\`. A hit has four things on it: \`hit.sprite\` is what the ray touched, \`hit.point\` is where, \`hit.normal\` is the direction the surface faces at that spot, and \`hit.fraction\` is how far along the ray it was, from 0 at the start to 1 at the end.
 
-A Sensor, from addSensor(), has a sprite property too: sensor.sprite is the sprite it rides on. So when a sensor answers true, sensor.sprite tells you whose it is.`,
+A Sensor, from \`addSensor\`(), has a sprite property too: \`sensor.sprite\` is the sprite it rides on. So when a sensor answers \`true\`, \`sensor.sprite\` tells you whose it is.`,
       code: `let player, target, wall;
 
 function setup() {
@@ -304,13 +304,13 @@ function draw() {
     {
       id: 'ray-hit',
       title: "Reading a ray's hit",
-      body: `The easy way to cast a ray is to leave the callback out: const hit = world.rayCast(x1, y1, x2, y2). You get back null when the ray touches nothing, or a hit with these parts:
+      body: `The easy way to cast a ray is to leave the callback out: const hit = \`world.rayCast(x1, y1, x2, y2)\`. You get back \`null\` when the ray touches nothing, or a hit with these parts:
 
-hit.sprite is the sprite the ray touched first. hit.point is where it touched, with hit.point.x and hit.point.y in world pixels. hit.normal is the direction the surface faces at that spot, as a vector of length 1: a flat floor gives (0, -1), pointing up. hit.fraction is how far along the ray the hit was, from 0 at the start to 1 at the end.
+\`hit.sprite\` is the sprite the ray touched first. \`hit.point\` is where it touched, with \`hit.point.x\` and \`hit.point.y\` in world pixels. \`hit.normal\` is the direction the surface faces at that spot, as a vector of length 1: a flat floor gives (0, -1), pointing up. \`hit.fraction\` is how far along the ray the hit was, from 0 at the start to 1 at the end.
 
-Always check for null first: if (hit) { ... }.
+Always check for \`null\` first: if (hit) { ... }.
 
-In the example, the ray is aimed at the mouse. A red dot shows hit.point, a short yellow line shows hit.normal, and the number shows hit.fraction.`,
+In the example, the ray is aimed at the mouse. A red dot shows \`hit.point\`, a short yellow line shows \`hit.normal\`, and the number shows \`hit.fraction\`.`,
       code: `let shooter;
 
 function setup() {
@@ -365,13 +365,13 @@ function draw() {
     {
       id: 'touch-start-end',
       title: "collides, collided and overlapped",
-      body: `colliding() and overlapping() count how long two sprites have been touching. Two of the other questions tell you about one single moment.
+      body: `\`colliding()\` and \`overlapping()\` count how long two sprites have been touching. Two of the other questions tell you about one single moment.
 
-a.collides(b) is true on the first frame two solid sprites touch, and false after that. Use it for a sound, a score point or a spark when a hit happens. a.collided(b) is true on the one frame the two stop touching: the moment a ball leaves the floor.
+\`a.collides(b)\` is \`true\` on the first frame two solid sprites touch, and \`false\` after that. Use it for a sound, a score point or a spark when a hit happens. \`a.collided(b)\` is \`true\` on the one frame the two stop touching: the moment a ball leaves the floor.
 
-a.overlapped(b) is true on the frame two overlapping sprites stop overlapping: the moment a player walks out of a zone. It works with a collider of 'none' too.
+\`a.overlapped(b)\` is \`true\` on the frame two overlapping sprites stop overlapping: the moment a player walks out of a zone. It works with a collider of 'none' too.
 
-In the example, press the arrow keys to move the blue box. The count at the top goes up when the box lands on the ball (collides) and when it walks out of the gold zone (overlapped). The ball turns white on the frame the box leaves it (collided is true for that one frame only), and the code sets it back to red while they touch (colliding), so it stays white until the box lands on it again.`,
+In the example, press the arrow keys to move the blue box. The count at the top goes up when the box lands on the ball (collides) and when it walks out of the gold zone (overlapped). The ball turns white on the frame the box leaves it (collided is \`true\` for that one frame only), and the code sets it back to red while they touch (colliding), so it stays white until the box lands on it again.`,
       code: `let player, ball, zone;
 let landings = 0;
 let exits = 0;
@@ -432,13 +432,13 @@ function drawTop() {
     {
       id: 'texture-hitbox',
       title: "Collide like the picture: useTextureHitbox",
-      body: `A sprite collides as a plain rectangle or circle, even when its picture is an L or has a hole in it. sprite.useTextureHitbox() makes it collide like the picture instead.
+      body: `A sprite collides as a plain rectangle or circle, even when its picture is an L or has a hole in it. \`sprite.useTextureHitbox()\` makes it collide like the picture instead.
 
-The picture's texture needs a saved hitbox first. saveTexture(name, dataUrl, { hitbox: { w, h, mask } }) saves one. The mask is a string of w * h characters, row by row: '1' where the picture is solid and '0' where it is empty, up to 64 by 64. The hitbox stretches to the sprite's width and height, turns with its rotation, and does not change while the texture animates.
+The picture's texture needs a saved hitbox first. \`saveTexture(name, dataUrl, { hitbox: { w, h, mask } })\` saves one. The mask is a string of w * h characters, row by row: '1' where the picture is solid and '0' where it is empty, up to 64 by 64. The hitbox stretches to the sprite's width and height, turns with its rotation, and does not change while the texture animates.
 
-useTextureHitbox() returns true when it worked. It returns false when the sprite has no texture, or its texture has no saved hitbox. Call it again after you change sprite.texture, because it keeps the hitbox of the texture it saw. useTextureHitbox(false) goes back to the usual rectangle or circle.
+\`useTextureHitbox\`() returns \`true\` when it worked. It returns \`false\` when the sprite has no texture, or its texture has no saved hitbox. Call it again after you change \`sprite.texture\`, because it keeps the hitbox of the texture it saw. \`useTextureHitbox\`(\`false\`) goes back to the usual rectangle or circle.
 
-The example saves a picture that is two squares wide and two tall, with the top right square empty: the mask '1011'. A small dot sits in that empty corner. overlaps() is true for the plain rectangle and false once the hitbox is on. The example deletes its picture again after about a second, and only if it saved the picture itself.`,
+The example saves a picture that is two squares wide and two tall, with the top right square empty: the mask '1011'. A small dot sits in that empty corner. \`overlaps()\` is \`true\` for the plain rectangle and \`false\` once the hitbox is on. The example deletes its picture again after about a second, and only if it saved the picture itself.`,
       code: `let art;
 let dot;
 let artName = 'docsDemoCorner';
