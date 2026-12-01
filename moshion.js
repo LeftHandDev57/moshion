@@ -32,7 +32,8 @@
  *                             for ground/walls; also a group default)
  *   sprite.texture = 'coin'   (a NAMED pixel-art picture from textures/, or one saved with
  *                             saveTexture(); textureNames() lists them; also a group default.
- *                             Reads back the texture: .name, .frame, .frameDelay, .loop)
+ *                             Reads back the texture: .name, .frame, .frameDelay,
+ *                             .play(n) to play it n times, .finished when it has ended)
  *   new HingeJoint(a,b,opt)   new DistanceJoint(a,b,opt)   joint.delete()
  *   new SliderJoint(a,b,opt)  new WheelJoint(a,b,opt)  new GrabberJoint(a,b,opt)
  *   new GlueJoint(a,b)        joint.length (DistanceJoint, settable post-construction)
@@ -1731,6 +1732,7 @@
     // art and controlling it (shCode, 2026-11-13, "one name: .texture"):
     //   sprite.texture.name         'coin'   (if (s.texture.name === 'coin'))
     //   sprite.texture.frameDelay   speed, .frame, .loop, .frameCount
+    //   sprite.texture.play(1)      play it once from the start; .finished when it ends
     // An animated texture's object IS sprite.ani (the same Ani); a still
     // one is a StillTexture with the same fields (frameCount 1). Both print as
     // their name, so text('using ' + s.texture) still reads 'using coin'.
@@ -1937,7 +1939,9 @@
         c._anis = new Anis();
         for (const name of Object.keys(this._anis)) {
           const a = this._anis[name];
-          c._anis[name] = Object.assign(Object.create(Ani.prototype), a, { frame: a.frame, _tick: a._tick });
+          // frame goes through its setter (which starts the frame and the count
+          // over), so the tick, the passes played and `finished` are put back after it.
+          c._anis[name] = Object.assign(Object.create(Ani.prototype), a, { frame: a.frame, _tick: a._tick, _played: a._played, _done: a._done });
         }
       }
       if (this.ani) {
@@ -2511,6 +2515,11 @@
       // a different value starts the count over from wherever it is.
       this._loop = true;
       this._played = 0;   // complete passes so far (last frame back to the first)
+      // The last pass has ended: its last frame has shown for its whole hold.
+      // `finished` reads it. Until 2026-12-01 a finished animation simply stopped
+      // counting on its last frame, so nothing could tell the sketch it was over,
+      // and a "go back to idle when it ends" check would have cut that frame short.
+      this._done = false;
       this.spriteSheet = loadArt_(sheetUrl);
     }
     // Which frame is showing, 0 first. Setting it jumps there (shCode #110):
@@ -2526,6 +2535,7 @@
       const c = this.frameCount;
       this._frame = ((Math.trunc(n) % c) + c) % c;
       this._tick = 0;
+      this._done = false;                        // a jump means it is playing again
       if (this._frame === 0) this._played = 0;   // `frame = 0` replays it, count and all
     }
     // true (forever), false (once), or how many times to play: `loop = 3`.
@@ -2535,11 +2545,18 @@
     // value starts the count over.
     get loop() { return this._loop; }
     set loop(v) {
-      const next = (typeof v === 'number') ? (v >= 1 ? (Number.isFinite(v) ? Math.floor(v) : true) : false) : v !== false;
+      const next = _loopValue(v);
       if (next === this._loop) return;
       this._loop = next;
       this._played = 0;
+      this._done = false;   // a new count carries on from the frame showing
     }
+    // true once the animation has played all the times it was told to and its
+    // last frame has shown for its whole hold: `if (s.texture.finished) ...`.
+    // Never true for one that loops forever. A one-picture animation has
+    // nothing left to play, so it reads true (as a still texture does), and a
+    // "go back to idle when it ends" check moves on instead of waiting for ever.
+    get finished() { return this.frameCount <= 1 || this._done; }
     // On the last frame: is this the end of the last pass?
     _finished() {
       const l = this._loop;
@@ -2562,20 +2579,50 @@
       if (this.frameDelays) return this.frameDelays[frame];
       return this.frameDelay;
     }
-    // pause() freezes the animation on the frame showing, play() carries on from
-    // there (shCode #117). A paused animation keeps its frame, its tick and its
-    // loop count; `paused` reads which it is. play() does not restart a finished
-    // one: set `frame = 0` for that.
+    // pause() freezes the animation on the frame showing (shCode #117). A paused
+    // animation keeps its frame, its tick and its loop count; `paused` reads
+    // which it is.
     pause() { this._paused = true; }
-    play() { this._paused = false; }
+    // play(n): play it n times from the first frame (play(1) once, play(3) three
+    // times, play(Infinity) for ever), the count and the restart in one step, so
+    // there is no `loop` to remember to set after choosing the texture and no
+    // `frame = 0` to replay it (2026-12-01). Asking for what is already
+    // happening does nothing, as setting the same texture does: play(1) written
+    // every frame while a key is held does not freeze on the first frame. It
+    // starts over only when the count is different, or the animation has
+    // finished or is paused.
+    // play() with no number carries on after pause() and replays a finished one.
+    play(times) {
+      if (times === undefined) {
+        if (this._done) this.frame = 0;
+        this._paused = false;
+        return;
+      }
+      if (typeof times === 'string') {
+        _warnOnce('ani.play:string', 'play() takes how many times to play, not a name: sprite.texture.play(' + JSON.stringify(times).replace(/"/g, "'") + ') did nothing. ' +
+          "Choose the texture first, then play it: sprite.texture = 'swing'; sprite.texture.play(1);");
+        return;
+      }
+      if (typeof times !== 'number' && typeof times !== 'boolean') return;
+      if (typeof times === 'number' && Number.isNaN(times)) return;
+      const next = _loopValue(times);
+      if (next === this._loop && !this._done && !this._paused) return;
+      this._loop = next;
+      this._paused = false;
+      this.frame = 0;   // also starts the count over and clears `finished`
+    }
     get paused() { return !!this._paused; }
     _advance() {
-      if (this._paused || this.frameCount <= 1) return;
+      if (this._paused || this._done || this.frameCount <= 1) return;
       const last = this.frameCount - 1;
-      if (this._frame >= last && this._finished()) return;
       if (++this._tick < this.holdOf(this._frame)) return;
+      if (this._frame >= last) {
+        // The last frame has had its whole hold. The end of the last pass stays
+        // on it (a door that opens and stays open) and reads `finished`.
+        if (this._finished()) { this._done = true; this._tick = this.holdOf(this._frame) - 1; return; }
+        this._played++;
+      }
       this._tick = 0;
-      if (this._frame >= last) this._played++;
       this._frame = (this._frame + 1) % this.frameCount;
     }
     /** Prints as its name: text('using ' + s.texture) reads 'using coin'. */
@@ -2599,7 +2646,18 @@
     pause() {}
     play() {}
     get paused() { return false; }
+    // Nothing to play, so it is already over: a "go back to idle when it ends"
+    // check moves on instead of waiting for ever.
+    get finished() { return true; }
     toString() { return String(this.name); }
+  }
+
+  // What `loop = v` and `play(v)` mean: true (forever), false (once), or how
+  // many times. 0, negatives and fractions below 1 count as once; Infinity is
+  // forever; other numbers are floored.
+  function _loopValue(v) {
+    if (typeof v === 'number') return v >= 1 ? (Number.isFinite(v) ? Math.floor(v) : true) : false;
+    return v !== false;
   }
 
   // Per-sprite named-animation registry (`sprite.addAni` fills it in).

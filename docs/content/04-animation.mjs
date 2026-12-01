@@ -93,9 +93,9 @@ Call \`textureNames()\` to print the list from inside a sketch, and \`hasTexture
 
 Names ending in Walk, Fly, Swim or Crawl are animated sprite sheets, and so are runner (a 6-frame run cycle) and runnerJump. Assigning one starts the animation. To switch between standing and walking, set the name for what the player is doing, every frame if you like: \`player.texture = 'playerWalk'\` while it moves, and \`player.texture = 'player'\` when it stops. The walk keeps playing, because setting the name a sprite already shows changes nothing (more on that below).
 
-Reading \`sprite.texture\` gives back the texture itself. Read \`sprite.texture.name\` to check which texture is showing. An animated texture is controlled through the same name: \`sprite.texture.frameDelay\` is the speed (game frames per picture, lower is faster), \`sprite.texture.frame\` is the picture showing now, \`sprite.texture.loop = false\` plays it once and stops on the last picture (\`sprite.texture.loop = 3\` plays it three times), and \`sprite.texture.frameCount\` says how many pictures it has. A sprite with no texture reads back \`null\`. Assigning a texture clears \`sprite.image\`.
+Reading \`sprite.texture\` gives back the texture itself. Read \`sprite.texture.name\` to check which texture is showing. An animated texture is controlled through the same name: \`sprite.texture.frameDelay\` is the speed (game frames per picture, lower is faster), \`sprite.texture.frame\` is the picture showing now, \`sprite.texture.play(1)\` plays it once and stops on the last picture (\`sprite.texture.play(3)\` plays it three times), \`sprite.texture.finished\` turns \`true\` when it has ended, and \`sprite.texture.frameCount\` says how many pictures it has. A sprite with no texture reads back \`null\`. Assigning a texture clears \`sprite.image\`.
 
-Setting the texture a sprite already shows does nothing, so \`door.texture = 'openDoor'\` inside \`update()\` keeps the animation playing instead of starting it over every frame. Setting a different name starts that one at its first picture. To play the same one again from the start, set \`sprite.texture.frame = 0\`. A group takes it too: \`coins.texture = 'coin'\` dresses every coin that exists and every one you spawn later.
+Setting the texture a sprite already shows does nothing, so \`door.texture = 'openDoor'\` inside \`update()\` keeps the animation playing instead of starting it over every frame. Setting a different name starts that one at its first picture. To play the same one again from the start, call \`sprite.texture.play(1)\` once it has finished, or set \`sprite.texture.frame = 0\` at any time. A group takes it too: \`coins.texture = 'coin'\` dresses every coin that exists and every one you spawn later.
 
 Textures draw with smoothing turned off, so a 21x21 texture stretched across a 50x50 sprite stays blocky instead of blurring. A plain \`.image\` still smooths. Textures are square, so give the sprite a roughly square shape; a very tall or wide sprite stretches the picture.
 
@@ -169,7 +169,7 @@ candy: candyGreen, candyOrange, candyYellow, swirl, swirlMint
 
 Animated ones to try: coinSpin (and coinSilverSpin, coinBronzeSpin), starTwinkle, gemSparkle (and gemGreenSparkle, gemYellowSparkle, gemOrangeSparkle), heartBlink, playerJump (one per player colour, like playerBlueJump), flagWave (one per flag colour), torchFlicker and boom.
 
-Every animation loops unless you set \`sprite.texture.loop = false\`, which plays it once and stops on the last picture. Two are made to play once: heartLose (a heart flashes, then shows half) and boom (an explosion that grows and fades). Show them for one loop, then change the picture or remove the sprite. heartLose shows 6 pictures for 10 frames each, so \`after(60, () => { heart.texture = 'heartHalf'; })\`. boom shows 6 pictures for 6 frames each, so \`after(36, () => { blast.remove(); })\`.
+Every animation loops unless you call \`sprite.texture.play(1)\`, which plays it once and stops on the last picture. Two are made to play once: heartLose (a heart flashes, then shows half) and boom (an explosion that grows and fades). Play them once, then change the picture or remove the sprite when \`sprite.texture.finished\` turns \`true\`: \`heart.texture.play(1)\` when the heart is hit, then \`if (heart.texture.finished) { heart.texture = 'heartHalf'; }\` in \`update()\`. The same works for boom with \`blast.remove()\`.
 
 The example below puts a few names on sprites in a row, and writes each name under its picture with \`text()\`. It also asks \`hasTexture(name)\` whether a name exists.`,
       code: `let names = ['coin', 'gem', 'heart', 'slime', 'coinSpin', 'torchFlicker'];
@@ -238,13 +238,17 @@ A different name starts at frame \`0\`. Assigning the same name again keeps the 
 
 Set \`sprite.texture.frameDelay\` to choose how many game frames each picture holds. The default is 4. A texture with individual frame lengths uses \`sprite.texture.frameDelays\` for its timing. Set playback options after you select the texture they apply to.
 
-Choose how many times the animation plays.
+An animation loops forever until you say otherwise. To play it a set number of times, call \`play()\` with that number. It starts from the first frame, plays that many times and holds the last frame.
 
-\`sprite.texture.loop = true\` loops forever. This is the default.
-\`sprite.texture.loop = false\` plays once and holds the last frame.
-\`sprite.texture.loop = 3\` plays three times total and holds the last frame.
+\`sprite.texture.play(1)\` plays once.
+\`sprite.texture.play(3)\` plays three times.
+\`sprite.texture.finished\` is \`true\` once it has ended.
 
-Set \`sprite.texture.frame = 0\` to replay from the beginning. Use \`sprite.texture.pause()\` to freeze the current frame and \`sprite.texture.play()\` to carry on. Read \`sprite.texture.paused\` to check whether playback is paused.
+\`finished\` turns \`true\` only after the last frame has shown for its whole hold, so \`if (sprite.texture.finished) { sprite.texture = 'bat'; }\` does not cut the last picture short. It is never \`true\` while an animation loops forever.
+
+Calling \`sprite.texture.play(3)\` again while it is still playing does nothing, so it is safe inside \`update()\`. Once it has finished, the same call plays it again from the start.
+
+Use \`sprite.texture.pause()\` to freeze the current frame and \`sprite.texture.play()\` to carry on. \`play()\` with no number also plays a finished animation again. Read \`sprite.texture.paused\` to check whether playback is paused.
 
 Set \`sprite.texture.frame = 2\` to jump to the third picture or set \`sprite.texture.frame = -1\` for the last picture. Each jump starts that picture at the beginning of its hold. Set \`sprite.texture.tick\` afterward to skip ahead within that hold. For example, setting \`sprite.texture.frame = 1\` and then \`sprite.texture.tick = 1\` starts on the second game frame of the second picture.`,
       code: `let bat;
@@ -276,13 +280,12 @@ function draw() {
     {
       id: 'play-once',
       title: "Playing an animation once from a key press",
-      body: `Press Space to spin the coin once, then return it to its resting pose. \`kb.presses(' ')\` is \`true\` for just one game frame. A flag keeps the spinning texture active on the frames after that key press.
+      body: `Press Space to spin the coin once, or 3 to spin it three times. When the spin ends, the coin goes back to its resting picture.
 
-To start the spin, assign \`coin.texture = 'coinSpin'\`, set \`coin.texture.loop = false\`, and set \`coin.texture.frame = 0\`. That last step also restarts a spin if the spinning texture is already showing.
+To start the spin, assign \`coin.texture = 'coinSpin'\`, then call \`coin.texture.play(1)\` (or \`coin.texture.play(3)\`). \`kb.presses(' ')\` is \`true\` for just one game frame, and that is all \`play()\` needs: the spin carries on by itself until it has played that many times.
 
-Read \`coin.texture.frame\` to find the picture showing and \`coin.texture.frameCount\` to find how many pictures there are. The final picture has index \`frameCount - 1\`. When the spin reaches that picture, clear the flag. The idle branch can select the resting texture on the next update.`,
+\`coin.texture.finished\` turns \`true\` when the spin is over, after its last picture has shown for its whole hold. Check the name too, so the code reads as "when the spin has finished". Then set \`coin.texture = 'coin'\` to go back to rest.`,
       code: `let coin;
-let spinning = false;
 
 function setup() {
   new Canvas(400, 200);
@@ -292,16 +295,15 @@ function setup() {
 }
 
 function update() {
-  if (spinning) {
-    if (coin.texture.frame === coin.texture.frameCount - 1) {
-      spinning = false;
-    }
-  } else if (kb.presses(' ')) {
+  if (kb.presses(' ')) {
     coin.texture = 'coinSpin';
-    coin.texture.loop = false;
-    coin.texture.frame = 0;
-    spinning = true;
-  } else {
+    coin.texture.play(1);
+  } else if (kb.presses('3')) {
+    coin.texture = 'coinSpin';
+    coin.texture.play(3);
+  }
+
+  if (coin.texture.name === 'coinSpin' && coin.texture.finished) {
     coin.texture = 'coin';
   }
 }
@@ -347,7 +349,7 @@ function draw() {
     {
       id: 'animation-objects',
       title: "Reading a sprite’s texture",
-      body: `Reading \`sprite.texture\` gives you the texture object. Still and animated textures both have \`name\`, \`frame\`, \`frameCount\`, \`frameDelay\` and \`loop\`. A still texture has \`frameCount\` 1. A sprite without a texture reads back \`null\`.
+      body: `Reading \`sprite.texture\` gives you the texture object. Still and animated textures both have \`name\`, \`frame\`, \`frameCount\`, \`frameDelay\`, \`loop\` and \`finished\`. A still texture has \`frameCount\` 1, and its \`finished\` is always \`true\` because it has nothing to play. A sprite without a texture reads back \`null\`.
 
 \`sprite.texture.frameDelays\` is an optional list with one number per frame, saying how many game frames to hold that frame for. It is \`null\` when every frame lasts \`frameDelay\` frames.
 
@@ -355,7 +357,7 @@ function draw() {
 
 On an animated texture, \`sprite.texture.tick\` counts the game frames that the current picture has been showing. Call \`sprite.texture.pause()\` to freeze it and \`sprite.texture.play()\` to continue. Read \`sprite.texture.paused\` to see whether it is frozen.
 
-In the example, press space to pause or play the spinning coin and watch \`tick\` stop counting. The numbers under it are read straight from the texture. A built-in animation has no \`frameDelays\` list, so that line reads \`null\`.`,
+In the example, press space to pause or play the spinning coin and watch \`tick\` stop counting. The numbers under it are read straight from the texture. \`loop\` reads \`true\` because the coin loops forever, so \`finished\` stays \`false\`. A built-in animation has no \`frameDelays\` list, so that line reads \`null\`.`,
       code: `let coin, still;
 
 function setup() {
@@ -396,6 +398,8 @@ function drawTop() {
   text('frameDelays: ' + coin.texture.frameDelays, 14, 270);
   text('sheet width: ' + coin.texture.spriteSheet.width, 200, 190);
   text('still: ' + still.texture.name, 200, 210);
+  text('loop: ' + coin.texture.loop, 200, 230);
+  text('finished: ' + coin.texture.finished, 200, 250);
   fill('#888');
   text('space = pause / play', 200, 270);
 }`,

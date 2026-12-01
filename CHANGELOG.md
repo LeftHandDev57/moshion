@@ -20,6 +20,18 @@ two now ship one engine.
   soft when scaled, for art drawn with curves.
 - Docs: three new pages (hitbox, picture background, smooth option), each with a
   runnable example.
+- `sprite.texture.play(n)`: plays an animated texture n times from its first
+  frame, the count and the restart in one step. Asked again while it is still
+  doing that, it does nothing, so it is safe in `update()`. `play()` with no
+  number now also plays a finished animation again (it used to only resume after
+  `pause()`).
+- `sprite.texture.finished`: `true` once the animation has played all its times
+  and its last frame has shown for its whole hold (a still texture reads `true`).
+  `if (sprite.texture.finished) { sprite.texture = 'idle'; }`.
+  `sprite.texture.loop` keeps working as before.
+- Docs: the animation pages teach `play(n)` and `finished` in place of
+  `loop = false` and `frame = 0`; the coin example spins once or three times and
+  goes back to rest.
 
 ## v0.1.0 — first release
 

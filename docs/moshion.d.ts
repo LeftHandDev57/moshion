@@ -49,18 +49,26 @@ declare class Ani {
    *  Set it after `frame` to start part-way through a frame (kept below its duration). */
   tick: number;
   /** How many times it plays: true (default) forever, false once, a number n
-   *  plays it n times (`loop = 3`). A finished animation stays on its last frame.
-   *  Set `frame = 0` to play it again (the count starts over). Reads back true,
-   *  false or the whole number set. */
+   *  plays it n times. A finished animation stays on its last frame. Reads back
+   *  true, false or the whole number set. `play(n)` sets this and starts from
+   *  the first frame in one step. */
   get loop(): boolean | number;
   set loop(v: boolean | number);
   /** Freezes the animation on the frame showing. `sprite.texture.pause()`. */
   pause(): void;
-  /** Carries on from where pause() stopped it. Does not restart a finished
-   *  animation: set `frame = 0` for that. */
-  play(): void;
+  /** Plays the animation `times` times from its first frame: `play(1)` once,
+   *  `play(3)` three times, `play(Infinity)` for ever. Calling it again while
+   *  it is still playing that many times does nothing, so it is safe inside
+   *  update(); it starts over once it has finished or is paused, or when the
+   *  number is different. With no number, carries on after pause() and plays a
+   *  finished animation again. */
+  play(times?: number): void;
   /** true while paused. */
   readonly paused: boolean;
+  /** true once it has played all the times it was told to and its last frame
+   *  has shown for its whole hold. Never true while it loops forever.
+   *  `if (sprite.texture.finished) { sprite.texture = 'idle'; }` */
+  readonly finished: boolean;
   /** The picture the frames are cut from. */
   spriteSheet: HTMLImageElement;
   /** The name, so `'using ' + sprite.texture` reads 'using coin'. */
@@ -85,9 +93,11 @@ declare class StillTexture {
   /** No effect on a still. */
   pause(): void;
   /** No effect on a still. */
-  play(): void;
+  play(times?: number): void;
   /** Always false: a still has nothing to pause. */
   readonly paused: boolean;
+  /** Always true: a still has nothing left to play. */
+  readonly finished: boolean;
   /** The name, so `'using ' + sprite.texture` reads 'using coin'. */
   toString(): string;
 }
@@ -219,7 +229,7 @@ declare class Sprite {
    *
    * Reads back as the texture object, or null when no texture is showing.
    * Use `sprite.texture.name` to check its name and `sprite.texture.frameDelay`,
-   * `sprite.texture.frame` and `sprite.texture.loop` to control playback.
+   * `sprite.texture.frame`, `sprite.texture.play(n)` and `sprite.texture.finished` to control playback.
    * Assigning the same name keeps the current frame. A different name starts
    * at frame 0. Assigning a texture clears the sprite's image. An unknown
    * name warns and leaves the sprite as it was.
