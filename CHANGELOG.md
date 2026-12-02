@@ -7,8 +7,13 @@ the latest tag.
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.2.0 — 2026-12-01
+
 Ported from shCode, where these had been local patches on top of v0.1.0, so the
-two now ship one engine.
+two now ship one engine. Then animation playback in one step, and docs that
+teach animation through texture names.
 
 - `sprite.useTextureHitbox()`: a sprite collides like its picture (an L, a
   ring, a gap) instead of a plain box or circle. It follows the sprite's size
@@ -32,6 +37,10 @@ two now ship one engine.
 - Docs: the animation pages teach `play(n)` and `finished` in place of
   `loop = false` and `frame = 0`; the coin example spins once or three times and
   goes back to rest.
+- Docs: animation is taught through texture names only (`sprite.texture =
+  'run'`). `addAni()`, `changeAni()` and `sprite.ani` keep working for older
+  programs but are no longer taught, and are hidden in the reference.
+- Docs: every command named in the prose is styled as code.
 
 ## v0.1.0 — first release
 
