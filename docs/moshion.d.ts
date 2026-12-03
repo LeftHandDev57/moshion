@@ -164,12 +164,12 @@ declare class Sprite {
   h: number;
   /** 'box' is accepted as another name for 'rect'. Anything else throws. */
   shape: 'circle' | 'rect';
-  /** Make the sprite collide like its picture, not like a plain box or circle.
-   *  The picture's texture must have a saved hitbox (`saveTexture(name, url, { hitbox })`);
-   *  it follows the sprite's width, height and rotation. Returns true when it
-   *  took, and false when the sprite has no texture or the texture has no
-   *  hitbox. Call it again after changing `.texture`. `useTextureHitbox(false)`
-   *  goes back to the usual rectangle or circle. */
+  /** A texture with a saved hitbox (`saveTexture(name, url, { hitbox })`) makes
+   *  the sprite collide like its picture as soon as the sprite gets that texture:
+   *  no call needed. `useTextureHitbox(false)` turns that off for this sprite, and
+   *  it stays off when the texture changes; `useTextureHitbox()` turns it back on.
+   *  Returns true when the sprite now collides like its picture, false when it has
+   *  no texture or its texture has no hitbox (`useTextureHitbox(false)` returns true). */
   useTextureHitbox(enabled?: boolean): boolean;
   /** How the sprite takes part in physics:
    *   'dynamic'   moves, falls, gets pushed (the default)
@@ -233,6 +233,10 @@ declare class Sprite {
    * Assigning the same name keeps the current frame. A different name starts
    * at frame 0. Assigning a texture clears the sprite's image. An unknown
    * name warns and leaves the sprite as it was.
+   *
+   * A texture saved with a hitbox makes the sprite collide like the picture
+   * (an L, a ring, a gap) at once; a texture without one, or null, gives the
+   * plain rectangle or circle back. See `useTextureHitbox()`.
    *
    * Names come from `textureNames()`: the built-in catalog plus anything
    * `saveTexture()` has stored. A saved name wins over a built-in one.
@@ -1355,7 +1359,7 @@ declare function hasTexture(name: string): boolean;
  * Two more options. `hitbox: { w, h, mask }` saves a collision shape for the
  * picture: `mask` is a string of `w * h` characters, row by row, `'1'` where
  * the picture is solid and `'0'` where it is empty (up to 64 by 64); a sprite
- * uses it after `sprite.useTextureHitbox()`. `smooth: true` keeps the picture
+ * with that texture collides like it at once. `smooth: true` keeps the picture
  * soft when it is scaled up, for art that is drawn with curves, instead of the
  * hard-edged squares pixel art gets.
  */

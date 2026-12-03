@@ -1,5 +1,6 @@
 // Scenario: what a saved texture can carry beyond its picture (ported from shCode's local patches).
 //   saveTexture(name, url, { hitbox, smooth, frames }), sprite.useTextureHitbox(), background('textureName').
+//   The automatic hitbox rule itself (no call needed) is tests/texture-hitbox-auto.spec.mjs.
 // Exercises the REAL surface (browser runner), reading real canvas pixels. Exit 0 only if every check prints PASS.
 import { launch, serve, runSketch, waitFrames, captureErrors, frameErrors } from './harness.mjs';
 
@@ -92,8 +93,10 @@ async function done(label, { page, errors }) {
     before, applied, opening, side, copiedOpening, restored, noTexture, noHitbox,
     ballY: ball.y, landed: ball.colliding(arch) > 0,
   }));
-  check('before the hitbox is on, the dot in the slot overlaps the plain box', r.before === true, r);
-  check('useTextureHitbox() returns true when the texture has a hitbox', r.applied === true, r);
+  // Since 2026-12-02 the hitbox is on as soon as the texture is set: no call needed
+  // (tests/texture-hitbox-auto.spec.mjs covers the automatic rule in full).
+  check('the hitbox is on as soon as the texture is set: the dot in the slot does not overlap', r.before === false, r);
+  check('useTextureHitbox() still returns true when the texture has a hitbox (calling it is harmless)', r.applied === true, r);
   check('the dot in the open slot no longer overlaps', r.opening === false, r);
   check('the solid side still overlaps', r.side === true, r);
   check('a clone keeps the hitbox', r.copiedOpening === false, r);

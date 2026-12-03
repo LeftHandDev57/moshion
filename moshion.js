@@ -868,7 +868,7 @@
     }
     storeItem(TEX_PREFIX_ + name, dataUrl);
 
-    // The meta record: frames (a strip), hitbox (useTextureHitbox) and smooth
+    // The meta record: frames (a strip), hitbox (Sprite._syncHitbox) and smooth
     // (image smoothing stays on). A still with none of them has no record, and
     // saving one OVER an animation must drop the old frame count, or the still
     // gets sliced into N pieces and only a sliver ever draws.
@@ -1024,8 +1024,34 @@
 
   // Merge equal horizontal spans across rows. The resulting boxes are disjoint
   // and preserve concave edges, gaps and disconnected parts of the pixel mask.
+  //
+  // The boxes for a saved texture's hitbox, or null when it has none (a
+  // built-in texture, a plain saved one, or a broken mask). Only a texture the
+  // student SAVED counts, like _textureMeta and _textureSmooth: a meta record
+  // left behind without its picture is not a hitbox.
+  //
+  // Cached by the stored meta text, so a sketch that switches textures every
+  // frame (walk / fire / walk) reads the store but never re-parses a mask, and
+  // the same meta always hands back the SAME array, which is how
+  // Sprite._syncHitbox() knows nothing changed and leaves the collider alone.
+  // A re-save with a new mask is new text, so it is parsed afresh. The boxes
+  // are shared between sprites and never changed after they are made.
+  const HITBOX_CACHE_ = new Map();
   function _textureHitbox(name) {
-    let meta = getItem(TEXMETA_PREFIX_ + name);
+    if (typeof name !== 'string') return null;
+    // The small meta record first: most textures (every built-in) have none,
+    // and then the picture itself is never read.
+    const raw = _storedItem(TEXMETA_PREFIX_ + name);
+    if (raw === null || raw === undefined || !_savedTextureSrc(name)) return null;
+    if (HITBOX_CACHE_.has(raw)) return HITBOX_CACHE_.get(raw);
+    const boxes = _parseHitbox(raw);
+    if (HITBOX_CACHE_.size >= 256) HITBOX_CACHE_.clear();
+    HITBOX_CACHE_.set(raw, boxes);
+    return boxes;
+  }
+  function _parseHitbox(raw) {
+    let meta;
+    try { meta = JSON.parse(raw); } catch { return null; }
     if (typeof meta === 'string') {
       try { meta = JSON.parse(meta); } catch { return null; }
     }
@@ -1053,7 +1079,9 @@
       }
       previous = row;
     }
-    return boxes.length ? boxes : null;
+    if (!boxes.length) return null;
+    for (const box of boxes) Object.freeze(box);
+    return Object.freeze(boxes);
   }
 
   const WARNED_ANIS_ = new Set();
@@ -1113,6 +1141,8 @@
       this._img = null;
       this._emoji = null;
       this._texture = null;  // the NAME, when the art came from `.texture`
+      this._hitbox = null;   // the texture's hitbox boxes in use, see _syncHitbox()
+      this._hitboxOff = false; // useTextureHitbox(false) was called
       this._groups = []; // every Group this sprite currently belongs to (incl. allSprites)
 
       // real p5play Sprite surface (D2: add the knob, keep moSHion's current
@@ -1204,20 +1234,43 @@
       this._body.setType(this._bodyType);
     }
 
-    useTextureHitbox(enabled = true) {
-      if (!enabled) {
-        if (this._hitbox) { this._hitbox = null; this._buildFixture(); }
-        return true;
-      }
-      const name = this._texture;
-      if (!name) return false;
-      if (name === this._hitboxName && this._hitbox) return true;
-      const boxes = _textureHitbox(name);
-      if (!boxes) return false;
+    // A texture's painted hitbox is the sprite's collider AUTOMATICALLY
+    // (2026-12-02): whenever the texture showing changes, this puts the new
+    // texture's hitbox in, or the ordinary box / circle back when the new
+    // texture has none (or the sprite has no texture any more). Called by every
+    // place that changes _texture. It rebuilds the collider only when the boxes
+    // really change: the cache hands back the same array for the same meta, so
+    // setting the same texture again, or a texture with no hitbox on a sprite
+    // that had none, never touches the physics. That is what keeps a sprite
+    // with no hitbox texture exactly as it was before this existed.
+    //
+    // A rebuild keeps everything _buildFixture() always kept (collider type,
+    // 'none' as a sensor, bounciness, friction, density, size, velocity,
+    // rotation lock). planck finds the new fixture's contacts at the start of
+    // the next step, so colliding() counts carry on rather than restarting.
+    // A dynamic sprite's mass follows the hitbox's area (density x area), as
+    // it did with useTextureHitbox().
+    _syncHitbox() {
+      const boxes = this._hitboxOff || !this._texture ? null : _textureHitbox(this._texture);
+      if (boxes === (this._hitbox || null)) return;
       this._hitbox = boxes;
-      this._hitboxName = name;
-      this._buildFixture();
-      return true;
+      if (!this._dead) this._buildFixture();
+    }
+
+    // useTextureHitbox(false): this sprite ignores texture hitboxes from now
+    // on, whatever texture it gets later, and goes back to its ordinary
+    // collider. Returns true.
+    // useTextureHitbox() / (true): texture hitboxes count again, and the
+    // current texture's is put in at once. Returns true when the sprite now
+    // collides with a texture hitbox, false when its texture has none (or it
+    // has no texture); it still switches back on, so a later texture with a
+    // hitbox is used. Calling it on a sprite whose hitbox is already in use
+    // changes nothing (it was the only way to get one before 2026-12-02, so
+    // older sketches still call it).
+    useTextureHitbox(enabled = true) {
+      this._hitboxOff = !enabled;
+      this._syncHitbox();
+      return enabled ? !!this._hitbox : true;
     }
 
     // w/h: the size, and the collider's size. They were plain fields, so
@@ -1719,6 +1772,7 @@
       this._img = null;
       this._emoji = null;
       this._texture = null;   // a raw URL is not a named texture any more
+      this._syncHitbox();     // ...so its hitbox goes too
       if (art == null || art === '') return;
       if (typeof art === 'string' && !isUrl_(art)) this._emoji = art;
       else this._img = loadArt_(art);
@@ -1765,6 +1819,7 @@
           this._img = null;
           this._emoji = null;
           this._texture = null;
+          this._syncHitbox();   // an addAni() animation has no hitbox of its own
           return;
         }
       }
@@ -1778,6 +1833,7 @@
         this._texture = null;
         this._textureArt = null;
         this._textureObj = null;
+        this._syncHitbox();   // back to the ordinary box or circle
         return;
       }
       const src = _textureSrc(name);
@@ -1806,10 +1862,13 @@
       // redrawn under the same name.
       const key = src + '|' + (meta ? meta.frames + '/' + meta.frameDelay + '/' + meta.delays : '');
       const showing = this._textureArt && (this.ani ? this.ani === this._textureArt : this._img === this._textureArt);
-      if (String(name) === this._texture && key === this._textureKey && showing) return;
+      // (The hitbox is still checked: the same picture saved again with a new
+      // hitbox is the same key. Same meta = same cached boxes = no rebuild.)
+      if (String(name) === this._texture && key === this._textureKey && showing) { this._syncHitbox(); return; }
 
       this._texture = String(name);
       this._textureKey = key;
+      this._syncHitbox();   // this texture's hitbox, or the ordinary collider
       this._textureSmooth = _textureSmooth(name);
       this._emoji = null;
 
@@ -1874,6 +1933,7 @@
       this._img = null; // mutually exclusive with a still `.image` (2.4.3d)
       this._emoji = null;
       this._texture = null;
+      this._syncHitbox();
       return ani;
     }
 
@@ -1913,7 +1973,7 @@
       c._friction = this._friction;
       c._density = this._density;
       c._hitbox = this._hitbox;
-      c._hitboxName = this._hitboxName;
+      c._hitboxOff = this._hitboxOff;
       c._buildFixture();
       c._body.setGravityScale(this._body.getGravityScale());
       c._gravityBeforeNone = this._gravityBeforeNone;

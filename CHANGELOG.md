@@ -7,7 +7,21 @@ the latest tag.
 
 ## Unreleased
 
-Nothing yet.
+- **Behaviour change:** a texture's hitbox is used automatically. Setting
+  `sprite.texture` to a texture saved with a hitbox makes the sprite collide
+  like the picture at once, with no `useTextureHitbox()` call. The same goes
+  for a group's `texture` and for `clone()`. Switching to another texture uses
+  that texture's hitbox, or the plain rectangle or circle when it has none;
+  `sprite.texture = null` gives the plain shape back too. Before, the hitbox
+  needed `sprite.useTextureHitbox()` after every texture change, and a sprite
+  that switched textures kept the first texture's shape.
+- `sprite.useTextureHitbox(false)` now turns hitboxes off for that sprite until
+  `useTextureHitbox()` turns them back on, through any texture changes. The
+  return values are as before: `true` when the sprite now collides like its
+  picture, `false` when its texture has no hitbox; `(false)` returns `true`.
+  Calling `useTextureHitbox()` is harmless, so older sketches keep working.
+- Sketches whose textures have no hitbox (every built-in texture) are not
+  affected: their colliders are never rebuilt.
 
 ## v0.2.0 — 2026-12-01
 
