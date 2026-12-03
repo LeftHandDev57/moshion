@@ -74,7 +74,7 @@ function drawTop() {
 
 \`.rotation\` is in degrees. 90 is a quarter turn, 180 is a half turn, 360 is a full turn.
 
-\`.scale\` grows or shrinks how the sprite is drawn: \`sprite.scale = 2\` doubles it both ways, and \`sprite.scale.x\` and \`sprite.scale.y\` stretch one way at a time. The physics body stays the size you created it at, so very large scale values can look strange when the sprite collides.
+\`.scale\` grows or shrinks how the sprite is drawn: \`sprite.scale = 2\` doubles it both ways, and \`sprite.scale.x\` and \`sprite.scale.y\` stretch one way at a time. A negative scale mirrors the picture: \`sprite.scale.x = -1\` flips it left to right, so a player can face the other way, and \`sprite.scale.y = -1\` flips it upside down. The physics body stays the size you created it at, so very large scale values can look strange when the sprite collides.
 
 \`sprite.scaleBy(2)\` multiplies the scale you have now instead of replacing it, so calling it three times with 1.25 makes the sprite 1.25 × 1.25 × 1.25 times bigger. Like \`.scale\` it only changes how the sprite is drawn.
 

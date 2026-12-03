@@ -151,7 +151,7 @@ declare class Sprite {
   layer: number;
   /** False hides the sprite; it still moves and collides. */
   visible: boolean;
-  /** How big the art is drawn: `scale.x` across, `scale.y` up and down (1 = normal). The collider keeps its size. */
+  /** How big the art is drawn: `scale.x` across, `scale.y` up and down (1 = normal). A negative value mirrors it: `scale.x = -1` flips it left to right. The collider keeps its size. */
   scale: Vec2;
   /** Outline colour, or null for no outline. */
   stroke: string | null;
