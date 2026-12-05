@@ -565,7 +565,7 @@ function draw() {
       title: "tween: glide to a new value",
       body: `\`sprite.tween(property, seconds, target, type, loops)\` makes a property glide from the value it has now to a new one, so you do not have to write the maths in \`update()\`. The order is easy to remember if you read it out loud: \`player.tween('x', 1.5, 400, 'easeInOut', 3)\` means "tween x, over 1.5 seconds, to 400, easing in and out, 3 trips".
 
-The property goes in quotes: 'x', 'y', 'rotation', 'scale' (both ways at once), 'opacity', 'w' (width) or 'h' (height). Only the first three numbers matter most of the time. \`sprite.tween('x', 2, 300)\` is a two second slide to x = 300.
+The property goes in quotes: 'x', 'y', 'rotation', 'scale' (both ways at once), 'opacity', 'w' (width) or 'h' (height). The last two are optional: \`sprite.tween('x', 2, 300)\` is a two second slide to x = 300.
 
 \`type\` says how the glide feels. 'linear' (the one you get if you leave it out) is the same speed all the way. 'easeIn' starts slowly and speeds up, 'easeOut' starts fast and slows down, 'easeInOut' does both, and 'bounce' lands on the target and bounces a few times before it settles.
 
