@@ -7,6 +7,13 @@ the latest tag.
 
 ## Unreleased
 
+- `sprite.textureFit` (#164): how a picture fills its sprite. 'stretch' (the
+  default, exactly as before) squeezes it to the sprite's w x h, 'cover' keeps
+  its shape and fills the sprite (centred, the overflow cropped) and 'contain'
+  shows all of it (centred, with gaps). Works for textures, images and animated
+  sheets, is a group default, and is copied by `clone()`. Hitboxes, sizes and
+  image smoothing are unchanged.
+
 - `sprite.origin` (#163): which point of the sprite its `x` and `y` mean.
   'center' (the default, nothing changes), 'corner' (also 'topLeft'), 'top',
   'topRight', 'left', 'right', 'bottomLeft', 'bottom', 'bottomRight'. Only the

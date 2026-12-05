@@ -940,6 +940,13 @@
     throw new TypeError(`${where} must be 'center', 'corner' (or 'topLeft'), 'top', 'topRight', 'left', 'right', 'bottomLeft', 'bottom' or 'bottomRight', like sprite.origin = 'corner', not ${_show(v)}`);
   }
 
+  // sprite.textureFit (#164): how a picture fills its sprite.
+  function _fitName(v, where) {
+    const k = typeof v === 'string' ? v.trim().toLowerCase() : null;
+    if (k === 'stretch' || k === 'cover' || k === 'contain') return k;
+    throw new TypeError(`${where} must be 'stretch', 'cover' or 'contain', like sprite.textureFit = 'cover', not ${_show(v)}`);
+  }
+
   // `sprite.vel = createVector(3, 0)`, `sprite.pos = {x, y}`, `[x, y]`: the
   // numbers to copy INTO a live vector. Assigning used to swap the live proxy
   // for the plain object, so the sprite stopped answering to physics with no
@@ -1163,6 +1170,7 @@
       this._hitboxOff = false; // useTextureHitbox(false) was called
       this._groups = []; // every Group this sprite currently belongs to (incl. allSprites)
       this._origin = 'center'; // which point x and y mean, see `origin`
+      this._textureFit = 'stretch'; // how a picture fills the sprite, see `textureFit`
 
       // real p5play Sprite surface (D2: add the knob, keep moSHion's current
       // effective default so no existing sketch changes behavior).
@@ -1987,6 +1995,15 @@
       }
     }
 
+    // textureFit (#164): how the sprite's picture (a texture, an image or an
+    // animation) fills the sprite.
+    //   'stretch' (the default, as it always was): squeezed to the sprite's w x h.
+    //   'cover':   keeps its shape, fills the sprite, centred, the overflow cropped.
+    //   'contain': keeps its shape, all of it shows, centred, gaps where the shapes differ.
+    // Only the drawing changes: the hitbox, w, h and smoothing are untouched.
+    get textureFit() { return this._textureFit; }
+    set textureFit(v) { this._textureFit = _fitName(v, 'sprite.textureFit'); }
+
     // pattern: a picture that REPEATS inside the sprite's shape at its natural
     // size, anchored to the sprite's top-left, instead of stretching like
     // `image` does. For big surfaces (ground, walls, platforms) where a stretched
@@ -2061,6 +2078,7 @@
       const m = this._centre(); // made at the middle, then given the same origin: same place on screen
       const c = new Sprite(m.x, m.y, this.w, this.h);
       c._origin = this._origin;
+      c._textureFit = this._textureFit;
       // physics: the raw knobs, then one fixture rebuild with all of them
       c._shape = this._shape;
       c._bodyType = this._bodyType;
@@ -2510,12 +2528,13 @@
         // .image / addAni still smooths.
         const smoothA = CTX_.imageSmoothingEnabled;
         if (this._texture && !this._textureSmooth) CTX_.imageSmoothingEnabled = false;
-        CTX_.drawImage(sheet, this.ani.frame * fw, 0, fw, sheet.naturalHeight, -this.w / 2, -this.h / 2, this.w, this.h);
+        _drawFitted(sheet, this.ani.frame * fw, 0, fw, sheet.naturalHeight, this.w, this.h, this._textureFit);
         CTX_.imageSmoothingEnabled = smoothA;
       } else if (this._img && artReady_(this._img)) {
         const smooth = CTX_.imageSmoothingEnabled;
         if (this._texture && !this._textureSmooth) CTX_.imageSmoothingEnabled = false;
-        CTX_.drawImage(this._img, -this.w / 2, -this.h / 2, this.w, this.h);
+        if (this._textureFit === 'stretch') CTX_.drawImage(this._img, -this.w / 2, -this.h / 2, this.w, this.h);
+        else _drawFitted(this._img, 0, 0, this._img.naturalWidth || this._img.width, this._img.naturalHeight || this._img.height, this.w, this.h, this._textureFit);
         CTX_.imageSmoothingEnabled = smooth;
       } else if (this._emoji) {
         // Sized to the smaller side so a tall, thin sprite's emoji stays inside
@@ -2601,6 +2620,30 @@
         CTX_.restore();
       }
     }
+  }
+
+  // Draws a picture (or the frame of a sheet: the source rectangle sx, sy, sw, sh)
+  // into the sprite's w x h box, centred on the origin the caller has already
+  // moved to. 'stretch' is the one call it always was. 'cover' crops the
+  // source to the box's shape, so the picture keeps its own; 'contain' draws all
+  // of it as large as fits. A negative w or h (a mirrored sprite) mirrors the
+  // result the same way, and a size of 0 or a picture of no size is drawn as stretch
+  // so nothing divides by zero.
+  function _drawFitted(img, sx, sy, sw, sh, w, h, fit) {
+    if (fit === 'stretch' || !(sw > 0) || !(sh > 0) || !w || !h || !Number.isFinite(w) || !Number.isFinite(h)) {
+      CTX_.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+      return;
+    }
+    const aw = Math.abs(w), ah = Math.abs(h);
+    if (fit === 'cover') {
+      const k = Math.max(aw / sw, ah / sh);
+      const vw = aw / k, vh = ah / k; // the part of the picture that fits the box
+      CTX_.drawImage(img, sx + (sw - vw) / 2, sy + (sh - vh) / 2, vw, vh, -w / 2, -h / 2, w, h);
+      return;
+    }
+    const k = Math.min(aw / sw, ah / sh);
+    const dw = sw * k * Math.sign(w), dh = sh * k * Math.sign(h);
+    CTX_.drawImage(img, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
   }
 
   // What sprite.addSensor() returns. Its overlap ledger is its own (keyed by
@@ -3311,12 +3354,13 @@
     'text', 'textColor', 'textFill', 'textSize', 'textStroke', 'textStrokeWeight',
     'w', 'h', 'width', 'height', 'diameter', 'd', 'r', 'radius', 'shape',
     'collider', 'body', 'physicsType', 'bounciness', 'friction', 'density',
-    'drag', 'rotationDrag', 'rotationLock', 'gravityScale', 'origin',
+    'drag', 'rotationDrag', 'rotationLock', 'gravityScale', 'origin', 'textureFit',
   ];
   const GROUP_CHECK_ = {};
   for (const k of ['w', 'h', 'width', 'height', 'diameter', 'd', 'r', 'radius']) GROUP_CHECK_[k] = _size;
   for (const k of ['bounciness', 'friction', 'density', 'drag', 'rotationDrag', 'gravityScale']) GROUP_CHECK_[k] = _num;
   GROUP_CHECK_.origin = _originName;
+  GROUP_CHECK_.textureFit = _fitName;
   for (const prop of GROUP_CASCADE_) {
     Object.defineProperty(Group.prototype, prop, {
       configurable: true,

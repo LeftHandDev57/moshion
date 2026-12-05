@@ -256,6 +256,14 @@ declare class Sprite {
    */
   get texture(): Ani | StillTexture | null;
   set texture(name: string | Ani | StillTexture | null);
+  /** How the sprite's picture (a texture, an image or an animation) fills the sprite.
+   *  'stretch' (the default) squeezes it to the sprite's width and height, as it
+   *  always did. 'cover' keeps the picture's own shape and fills the whole sprite,
+   *  centred, cropping whatever sticks out. 'contain' keeps the shape and shows all
+   *  of the picture, centred, leaving gaps where the shapes differ. Only the
+   *  drawing changes: the hitbox, `w`, `h` and the smoothing stay as they were. Any
+   *  other word throws. A group's `textureFit` is a default for its members. */
+  textureFit: 'stretch' | 'cover' | 'contain';
   /** A picture that repeats at its natural size inside the sprite's shape
    *  (anchored top-left) instead of stretching. For ground, walls and
    *  platforms. An active image or texture takes precedence. Assign null to clear the pattern. */

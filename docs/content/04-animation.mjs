@@ -141,6 +141,49 @@ function draw() {
 }`,
     },
     {
+      id: 'texture-fit',
+      title: "textureFit: fitting a picture to its sprite",
+      body: `By default a picture is squeezed into the sprite: whatever shape the picture has, it is stretched to the sprite's width and height. A square 200 by 200 picture on a long, thin sprite comes out long and thin too.
+
+\`sprite.textureFit\` chooses what happens instead. It works for a texture, an \`image\` and an animated texture, and it only changes how the picture is drawn: the sprite's size, its hitbox and the sharp pixels of a pixel-art picture stay as they were.
+
+'stretch' is the default: the picture is squeezed to the sprite's width and height. 'cover' keeps the picture's own shape and fills the whole sprite with it, centred; whatever sticks out past the sprite is cropped away, so nothing is left empty. 'contain' keeps the shape and shows all of the picture, as large as it fits and centred; where the picture and the sprite are different shapes there is an empty strip left over, and you can see through it.
+
+Pick 'cover' for a background or a wall that must be covered edge to edge, and 'contain' when none of the picture may be cut off. On a group, \`textureFit\` is a default like \`texture\` is: it reaches the sprites that are in the group and the ones made later. Any other word is an error that lists the three.
+
+In the example a banner 40 pixels wide and 20 tall (a gold circle, a red top and bottom, a blue left end and a green right end) is put on three square sprites. On the left it is stretched, in the middle it is covered (the blue and green ends are cropped away) and on the right it is contained (the whole banner, with grey above and below).`,
+      code: `function setup() {
+  new Canvas(500, 220);
+  world.gravity.y = 0;
+  saveTexture('banner', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAYAAAD/Rn+7AAAAU0lEQVR42mOQS3n2Hxnf0dAYUCy3JQAFMww5B/46oTGgeNSBIDDoHIgPDLgDiQED5kBSwKgDh5wDyQGjITjqwBFXDg6JmmRI1MV0bc2MtqhJdCAA7LrL3JbfB90AAAAASUVORK5CYII=');
+
+  const modes = ['stretch', 'cover', 'contain'];
+  for (let i = 0; i < 3; i++) {
+    const back = new Sprite(90 + i * 160, 100, 130, 130);
+    back.collider = 'none';
+    back.color = 'dimgray';
+    back.layer = -1;
+
+    const s = new Sprite(90 + i * 160, 100, 130, 130);
+    s.collider = 'none';
+    s.texture = 'banner';
+    s.textureFit = modes[i];
+  }
+}
+
+function draw() {
+  background('#222');
+}
+
+function drawTop() {
+  fill('white');
+  textSize(14);
+  text('stretch', 55, 190);
+  text('cover', 222, 190);
+  text('contain', 370, 190);
+}`,
+    },
+    {
       id: 'texture-catalog',
       title: "Every texture name",
       body: `moSHion ships 126 pixel-art textures. Every name below works the same way: \`sprite.texture = 'coin'\`, \`sprite.texture = 'slime'\`.
