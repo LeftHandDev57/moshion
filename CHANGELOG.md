@@ -7,6 +7,18 @@ the latest tag.
 
 ## Unreleased
 
+- `sprite.tween(property, seconds, target, type, loops)` (#162), for example
+  `player.tween('x', 1.5, 400, 'easeInOut', 3)`: glides x, y, rotation, scale,
+  opacity, w or h to a new value. Types: 'linear' (default), 'easeIn',
+  'easeOut', 'easeInOut', 'bounce'. `loops` counts trips: 1 goes there and
+  stays, 2 there and back, 3 there, back and there again, 0 or Infinity for
+  ever. Runs on the frame clock (pauses with the sketch, ends when the sprite is
+  removed); a new tween on a property replaces the old one (the very same call
+  again does nothing). x, y and rotation are placed, not pushed, so gravity
+  builds no stale speed against the tween. Also `sprite.tweening(property?)`,
+  `sprite.stopTween(property?)`, and `tween()` returns a promise (true when it
+  finished, false when stopped or replaced).
+
 - `a.passThru(b)` on a sprite or a group (#161): `a` and `b`, each a sprite or a
   group, stop pushing each other but both still collide with everything else, so
   two kinds of projectile can fly through one another and still hit walls and

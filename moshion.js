@@ -1663,6 +1663,16 @@
       return Promise.resolve(this);
     }
 
+    // tween(property, seconds, target, type, loops): glide one property to a
+    // new value over some seconds. See the TWEEN section below for the rules.
+    // Returns a promise that resolves true when it reaches the end, false when
+    // it was stopped, replaced or the sprite was removed.
+    tween(property, seconds, target, type, loops) { return _tweenStart(this, property, seconds, target, type, loops); }
+    // true while a tween is running: of that property, or (no argument) of any.
+    tweening(property) { return _tweenActive(this, property); }
+    // Stops the tween of that property (or every tween) where it is.
+    stopTween(property) { _tweenStop(this, property); }
+
     // rotateTowards(angle | target, tracking = 0.1): unlike rotateTo, this
     // does NOT snap or step the rotation directly — it sets a spin speed
     // proportional to how far there is left to turn, so the sprite eases
@@ -2215,6 +2225,7 @@
     delete() {
       this._dead = true;
       _passForget(this);
+      _tweenForget(this);
       // Every joint attached to this sprite dies with it — destroyed BEFORE
       // the body below, not after: Box2D/planck auto-drops a body's joints
       // the instant the body itself is destroyed, so destroyJoint() on one
@@ -2625,6 +2636,154 @@
       else _refilterSprite(side);
     }
   }
+  // ---- tween (#162) ---------------------------------------------------------
+  //
+  //   player.tween('x', 1.5, 400, 'easeInOut', 3)
+  //   property in quotes, seconds, the new value, the easing, how many trips.
+  //
+  // properties: x, y, rotation, scale (both axes), opacity, w, h (width and
+  //   height are accepted too). A tween starts from the value the property has
+  //   when tween() is called.
+  // easing: 'linear' (the default), 'easeIn', 'easeOut', 'easeInOut', 'bounce'.
+  //   None overshoots, so a w or h tween never goes the wrong side of its ends.
+  // loops counts TRIPS, each one taking `seconds`: 1 (the default) goes there
+  //   and stays; 2 goes there and back; 3 there, back and there again; and so
+  //   on, turning round each time (a yoyo). 0 or Infinity never stops. An odd
+  //   number ends at the target, an even number back at the start.
+  // time is frames, 60 a second, counted by the engine's own loop: a tween
+  //   pauses with noLoop() and is dropped when its sprite is removed.
+  // one tween per property: tween() on a property that is already moving
+  //   replaces the old one (which ends false) -- unless it is the very same
+  //   call, which does nothing, so a tween written in update() does not
+  //   restart every frame (like setting the same texture).
+  // physics: x, y and rotation are PLACED each frame, not pushed. The tweened
+  //   axis' speed is set to 0 every frame, so gravity cannot build up a speed
+  //   that fights the tween and the sprite just falls normally once it ends.
+  //   A static or kinematic sprite is moved the same way, and whatever rests
+  //   on it is woken so it does not hang in the air. A dynamic sprite that is
+  //   placed inside a wall is pushed out by the solver, not stopped by it.
+  const TWEEN_PROPS_ = { x: 'x', y: 'y', rotation: 'rotation', scale: 'scale', opacity: 'opacity', w: 'w', h: 'h', width: 'w', height: 'h' };
+  const TWEEN_EASINGS_ = {
+    linear: (u) => u,
+    easein: (u) => u * u,
+    easeout: (u) => 1 - (1 - u) * (1 - u),
+    easeinout: (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2),
+    bounce: (u) => {
+      const n = 7.5625, d = 2.75;
+      if (u < 1 / d) return n * u * u;
+      if (u < 2 / d) { u -= 1.5 / d; return n * u * u + 0.75; }
+      if (u < 2.5 / d) { u -= 2.25 / d; return n * u * u + 0.9375; }
+      u -= 2.625 / d;
+      return n * u * u + 0.984375;
+    },
+  };
+  const TWEENING_ = new Set(); // sprites with a tween running
+  function _tweenProp(v, call, ex) {
+    const k = typeof v === 'string' ? v.toLowerCase() : null;
+    if (k !== null && Object.prototype.hasOwnProperty.call(TWEEN_PROPS_, k)) return TWEEN_PROPS_[k];
+    throw new TypeError(`${call}: property must be one of 'x', 'y', 'rotation', 'scale', 'opacity', 'w' or 'h', in quotes, like ${ex}, not ${_show(v)}`);
+  }
+  function _tweenStart(s, property, seconds, target, type, loops) {
+    const call = 'sprite.tween(property, seconds, target, type, loops)';
+    const ex = "player.tween('x', 1.5, 400, 'easeInOut', 3)";
+    const prop = _tweenProp(property, call, ex);
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) {
+      throw new TypeError(`${call}: seconds must be a number of seconds, 0 or more, like ${ex}, not ${_show(seconds)}`);
+    }
+    if (typeof target !== 'number' || !Number.isFinite(target)) {
+      throw new TypeError(`${call}: target must be the number to end on, like ${ex}, not ${_show(target)}`);
+    }
+    const easeName = type === undefined ? 'linear' : typeof type === 'string' ? type.toLowerCase() : null;
+    if (easeName === null || !Object.prototype.hasOwnProperty.call(TWEEN_EASINGS_, easeName)) {
+      throw new TypeError(`${call}: type must be 'linear', 'easeIn', 'easeOut', 'easeInOut' or 'bounce', like ${ex}, not ${_show(type)}`);
+    }
+    let legs = 1;
+    if (loops !== undefined) {
+      if (typeof loops !== 'number' || Number.isNaN(loops) || loops < 0) {
+        throw new TypeError(`${call}: loops must be a number of trips, 1 or more (0 or Infinity for ever), like ${ex}, not ${_show(loops)}`);
+      }
+      legs = loops === 0 || loops === Infinity ? Infinity : Math.max(1, Math.floor(loops));
+    }
+    if (s._dead) return Promise.resolve(false);
+    const old = s._tweens && s._tweens.get(prop);
+    if (old && old.seconds === seconds && old.target === target && old.easeName === easeName && old.legs === legs) return old.promise;
+    if (old) _tweenEnd(s, old, false);
+    let resolve;
+    const promise = new Promise((r) => { resolve = r; });
+    const tw = {
+      prop, seconds, target, easeName, legs, ease: TWEEN_EASINGS_[easeName], resolve, promise,
+      total: seconds * FPS, t: 0, leg: 0,
+      from: prop === 'scale' ? { x: s.scale.x, y: s.scale.y } : s[prop],
+    };
+    if (!s._tweens) s._tweens = new Map();
+    s._tweens.set(prop, tw);
+    TWEENING_.add(s);
+    return promise;
+  }
+  function _tweenEnd(s, tw, finished) {
+    if (s._tweens && s._tweens.get(tw.prop) === tw) s._tweens.delete(tw.prop);
+    if (s._tweens && s._tweens.size === 0) TWEENING_.delete(s);
+    tw.resolve(finished);
+  }
+  function _tweenActive(s, property) {
+    const prop = property === undefined ? null : _tweenProp(property, 'sprite.tweening(property)', "player.tweening('x')");
+    if (!s._tweens) return false;
+    return prop === null ? s._tweens.size > 0 : s._tweens.has(prop);
+  }
+  function _tweenStop(s, property) {
+    const prop = property === undefined ? null : _tweenProp(property, 'sprite.stopTween(property)', "player.stopTween('x')");
+    if (!s._tweens) return;
+    if (prop === null) { for (const tw of [...s._tweens.values()]) _tweenEnd(s, tw, false); return; }
+    const tw = s._tweens.get(prop);
+    if (tw) _tweenEnd(s, tw, false);
+  }
+  function _tweenApply(s, tw, v) {
+    const body = s._body;
+    switch (tw.prop) {
+      case 'x': s.x = v; body.setLinearVelocity(pl.Vec2(0, body.getLinearVelocity().y)); break;
+      case 'y': s.y = v; body.setLinearVelocity(pl.Vec2(body.getLinearVelocity().x, 0)); break;
+      case 'rotation': s.rotation = v; body.setAngularVelocity(0); break;
+      case 'scale': s.scale = { x: tw.from.x + (tw.target - tw.from.x) * v, y: tw.from.y + (tw.target - tw.from.y) * v }; break;
+      case 'opacity': s.opacity = v; break;
+      case 'w': s.w = v; break;
+      case 'h': s.h = v; break;
+    }
+    if (tw.prop === 'x' || tw.prop === 'y' || tw.prop === 'rotation') {
+      // A sleeping body would stay asleep in the air, and so would whatever rests on it.
+      body.setAwake(true);
+      for (let e = body.getContactList(); e; e = e.next) e.other.setAwake(true);
+    }
+  }
+  // Once a frame, after every update() and before physics.
+  function _stepTweens() {
+    for (const s of [...TWEENING_]) {
+      if (s._dead || !s._tweens) { TWEENING_.delete(s); continue; }
+      for (const tw of [...s._tweens.values()]) {
+        if (s._tweens.get(tw.prop) !== tw) continue; // replaced by an earlier tween's callback
+        tw.t += 1;
+        let done = false;
+        // A scale tween runs 0..1 along the way and is turned into sizes in _tweenApply.
+        const a = tw.prop === 'scale' ? 0 : tw.from, b = tw.prop === 'scale' ? 1 : tw.target;
+        let u = tw.total > 0 ? tw.t / tw.total : 1;
+        while (u >= 1) {
+          tw.leg++;
+          if (tw.leg >= tw.legs || tw.total <= 0) { u = 1; done = true; break; } // 0 seconds is a jump, never a loop
+          tw.t -= tw.total; // carry the spare time into the next trip
+          u = tw.total > 0 ? tw.t / tw.total : 1;
+        }
+        const forward = done ? (tw.leg - 1) % 2 === 0 : tw.leg % 2 === 0;
+        const e = tw.ease(Math.min(1, Math.max(0, u)));
+        _tweenApply(s, tw, forward ? a + (b - a) * e : b + (a - b) * e);
+        if (done) _tweenEnd(s, tw, true);
+      }
+    }
+  }
+  // A deleted sprite's tweens end (false) with it.
+  function _tweenForget(s) {
+    if (!s._tweens) return;
+    for (const tw of [...s._tweens.values()]) _tweenEnd(s, tw, false);
+  }
+
   // A deleted sprite's rules go with it (a Group's rule stays: the group lives on).
   function _passForget(s) {
     for (let i = PASS_RULES_.length - 1; i >= 0; i--) {
@@ -5757,6 +5916,7 @@
           if (typeof s.update === 'function') s.update();
         }
         _runTimers(); // every()/after(): after update, before physics
+        if (TWEENING_.size) _stepTweens(); // sprite.tween(): placed here, so physics sees where it is
         _settleJumps(); // jump counts see this frame's landings before the next jump
         // world.autoStep (World, SPEC-surface #5): false means the sketch
         // calls world.physicsUpdate() itself instead of this automatic step.

@@ -291,6 +291,24 @@ declare class Sprite {
   overlapping(other: Sprite | Group, cb?: (self: Sprite, other: Sprite) => void): number;
   /** True on the frame the two shapes stop overlapping. */
   overlapped(other: Sprite | Group, cb?: (self: Sprite, other: Sprite) => void): boolean;
+  /** Glides one property to a new value: `player.tween('x', 1.5, 400, 'easeInOut', 3)`.
+   *  In order: the property in quotes ('x', 'y', 'rotation', 'scale', 'opacity', 'w'
+   *  or 'h'), how many seconds a trip takes, the value to end on, how it eases
+   *  ('linear' the default, 'easeIn', 'easeOut', 'easeInOut', 'bounce') and how many
+   *  trips. Trips: 1 (the default) goes there and stays; 2 goes there and back;
+   *  3 there, back and there again; 0 or Infinity never stops. It starts from the
+   *  value the property has now. Starting a tween on a property that is already
+   *  tweening replaces the old one (the very same call again does nothing, so it is
+   *  safe in update()). The time is counted in game frames, so a tween pauses with
+   *  the sketch and ends when the sprite is removed. x, y and rotation are placed,
+   *  not pushed: gravity does not pile up speed against a tween, and the sprite
+   *  falls normally once it ends. Returns a promise that gives true when it reached
+   *  the end and false when it was stopped or replaced; you do not have to use it. */
+  tween(property: 'x' | 'y' | 'rotation' | 'scale' | 'opacity' | 'w' | 'h', seconds: number, target: number, type?: 'linear' | 'easeIn' | 'easeOut' | 'easeInOut' | 'bounce', loops?: number): Promise<boolean>;
+  /** True while a tween is running: of that property (`player.tweening('x')`), or of any when you give none. */
+  tweening(property?: 'x' | 'y' | 'rotation' | 'scale' | 'opacity' | 'w' | 'h'): boolean;
+  /** Stops the tween of that property where it is (no argument: all of them). */
+  stopTween(property?: 'x' | 'y' | 'rotation' | 'scale' | 'opacity' | 'w' | 'h'): void;
   /** This sprite and `other` (a sprite or a group) stop pushing each other, but
    *  both still collide with everything else: two kinds of shot that fly through
    *  each other and still hit walls and the player. `arrow.passThru(bolts)`;

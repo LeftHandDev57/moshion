@@ -504,6 +504,64 @@ function draw() {
 }`,
     },
     {
+      id: 'tween',
+      title: "tween: glide to a new value",
+      body: `\`sprite.tween(property, seconds, target, type, loops)\` makes a property glide from the value it has now to a new one, so you do not have to write the maths in \`update()\`. The order is easy to remember if you read it out loud: \`player.tween('x', 1.5, 400, 'easeInOut', 3)\` means "tween x, over 1.5 seconds, to 400, easing in and out, 3 trips".
+
+The property goes in quotes: 'x', 'y', 'rotation', 'scale' (both ways at once), 'opacity', 'w' (width) or 'h' (height). Only the first three numbers matter most of the time. \`sprite.tween('x', 2, 300)\` is a two second slide to x = 300.
+
+\`type\` says how the glide feels. 'linear' (the one you get if you leave it out) is the same speed all the way. 'easeIn' starts slowly and speeds up, 'easeOut' starts fast and slows down, 'easeInOut' does both, and 'bounce' lands on the target and bounces a few times before it settles.
+
+\`loops\` counts trips. Each trip takes the number of seconds you gave. 1 (the default) goes there and stays. 2 goes there and back. 3 goes there, back and there again, and so on, turning round each time like a yoyo. An odd number ends on the target, an even number back at the start. 0 (or \`Infinity\`) never stops: a guard that paces up and down for ever is \`guard.tween('x', 2, 300, 'easeInOut', 0)\`.
+
+A sprite can have one tween on each property at the same time (move and spin and fade together). Starting a new tween on a property that is already tweening replaces the old one. If you write the very same \`tween()\` line over and over, for example inside \`update()\`, it does nothing the second time, so it does not start over every frame. \`sprite.tweening('x')\` tells you if x is still gliding (with no property it asks about all of them), and \`sprite.stopTween('x')\` stops it where it is (with no property it stops them all).
+
+\`tween()\` also gives back a promise: it says true when the glide reached its end and false when it was stopped or replaced. You can ignore it, or use it as \`await sprite.tween('x', 1, 300)\` inside an async function to do something afterwards.
+
+Time is counted in game frames (60 a second), so a tween freezes with the sketch and stops if the sprite is removed. A tween of x, y or rotation places the sprite, it does not push it: a falling sprite whose x is tweened keeps falling, and when the tween ends gravity takes over normally. A platform with 'static' physics can be tweened too; things resting on it fall if it slides away from under them. A dynamic sprite that is tweened into a wall is pushed back out by the physics rather than going through.`,
+      code: `let ball, box, star;
+
+function setup() {
+  new Canvas(400, 400);
+  world.gravity.y = 0;
+
+  ball = new Sprite(60, 80, 40);
+  ball.color = 'tomato';
+  ball.collider = 'none';
+  ball.tween('x', 1.5, 340, 'easeInOut', 0);
+
+  box = new Sprite(200, 200, 60, 60);
+  box.color = 'deepskyblue';
+  box.collider = 'none';
+  box.tween('rotation', 2, 180, 'easeInOut', 0);
+  box.tween('scale', 2, 1.6, 'easeInOut', 0);
+
+  star = new Sprite(200, 320, 50, 50);
+  star.color = 'gold';
+  star.collider = 'none';
+  star.tween('opacity', 1, 0.15, 'linear', 0);
+  star.tween('y', 1, 260, 'bounce', 2);
+}
+
+function update() {
+  if (mouse.presses()) {
+    ball.stopTween('x');
+  }
+}
+
+function draw() {
+  background('#222');
+}
+
+function drawTop() {
+  fill('white');
+  textSize(13);
+  text('click to stop the ball', 14, 62);
+  text('ball tweening x: ' + ball.tweening('x'), 14, 22);
+  text('star tweening y: ' + star.tweening('y'), 14, 42);
+}`,
+    },
+    {
       id: 'removing',
       title: "Removing and cleaning up sprites",
       body: `\`sprite.delete()\` removes a sprite from the world. After deleting, it stops drawing, stops updating, and its physics body is gone. It also removes itself from every group it belongs to, including \`allSprites\`, the group every sprite is in. There is no undo — if you only want to hide a sprite, set \`.visible = false\` instead.
