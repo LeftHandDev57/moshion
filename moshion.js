@@ -922,6 +922,24 @@
     throw new TypeError(`sprite.shape must be 'circle' or 'rect', not ${JSON.stringify(v)}`);
   }
 
+  // sprite.origin (#163): which point of the sprite its x and y mean. Every
+  // name in a sketch is lower-cased and stripped of spaces, - and _ first
+  // ('top-left' and 'topLeft' are one name). The pair is the point's place in
+  // the sprite's box: -1 left/top, 0 middle, 1 right/bottom.
+  const ORIGIN_NAMES_ = {
+    center: 'center', centre: 'center', corner: 'corner', topleft: 'corner', top: 'top', topright: 'topRight',
+    left: 'left', right: 'right', bottomleft: 'bottomLeft', bottom: 'bottom', bottomright: 'bottomRight',
+  };
+  const ORIGIN_VEC_ = {
+    center: [0, 0], corner: [-1, -1], top: [0, -1], topRight: [1, -1], left: [-1, 0],
+    right: [1, 0], bottomLeft: [-1, 1], bottom: [0, 1], bottomRight: [1, 1],
+  };
+  function _originName(v, where) {
+    const k = typeof v === 'string' ? v.toLowerCase().replace(/[\s_-]/g, '') : null;
+    if (k !== null && Object.prototype.hasOwnProperty.call(ORIGIN_NAMES_, k)) return ORIGIN_NAMES_[k];
+    throw new TypeError(`${where} must be 'center', 'corner' (or 'topLeft'), 'top', 'topRight', 'left', 'right', 'bottomLeft', 'bottom' or 'bottomRight', like sprite.origin = 'corner', not ${_show(v)}`);
+  }
+
   // `sprite.vel = createVector(3, 0)`, `sprite.pos = {x, y}`, `[x, y]`: the
   // numbers to copy INTO a live vector. Assigning used to swap the live proxy
   // for the plain object, so the sprite stopped answering to physics with no
@@ -1144,6 +1162,7 @@
       this._hitbox = null;   // the texture's hitbox boxes in use, see _syncHitbox()
       this._hitboxOff = false; // useTextureHitbox(false) was called
       this._groups = []; // every Group this sprite currently belongs to (incl. allSprites)
+      this._origin = 'center'; // which point x and y mean, see `origin`
 
       // real p5play Sprite surface (D2: add the knob, keep moSHion's current
       // effective default so no existing sketch changes behavior).
@@ -1175,9 +1194,22 @@
       this._buildFixture();
       if (wantsNone) this.collider = 'none';
 
+      // x and y are where the sprite's ORIGIN is (`origin`, the middle unless
+      // the sketch says otherwise), so this read and write is the only place
+      // that knows about it. Everything inside the engine that means "where
+      // the body is" (hit tests, drawing, joints, culling) asks _centre().
       this._pos = liveVec(
-        () => { const p = this._body.getPosition(); return { x: p.x * PXM, y: p.y * PXM }; },
-        (x, y) => this._body.setPosition(pl.Vec2(x / PXM, y / PXM)),
+        () => {
+          const p = this._body.getPosition();
+          if (this._origin === 'center') return { x: p.x * PXM, y: p.y * PXM };
+          const o = this._originOffset();
+          return { x: p.x * PXM + o[0], y: p.y * PXM + o[1] };
+        },
+        (x, y) => {
+          if (this._origin === 'center') { this._body.setPosition(pl.Vec2(x / PXM, y / PXM)); return; }
+          const o = this._originOffset();
+          this._body.setPosition(pl.Vec2((x - o[0]) / PXM, (y - o[1]) / PXM));
+        },
         'sprite.pos',
       );
       // planck (Box2D) clamps a body's per-step translation to 2 metres —
@@ -1280,16 +1312,63 @@
     // size, so on a circle setting either one sets both.
     get w() { return this._w; }
     set w(v) {
+      const keep = this._originKeep();
       this._w = _size(v, 'sprite.w');
       if (this._shape === 'circle') this._h = v;
       this._buildFixture();
+      this._originRestore(keep);
     }
     get h() { return this._h; }
     set h(v) {
+      const keep = this._originKeep();
       this._h = _size(v, 'sprite.h');
       if (this._shape === 'circle') this._w = v;
       this._buildFixture();
+      this._originRestore(keep);
     }
+
+    // origin (#163): which point of the sprite its x and y mean. 'center' (the
+    // default), 'corner' (also 'topLeft'), 'top', 'topRight', 'left', 'right',
+    // 'bottomLeft', 'bottom' or 'bottomRight': a point on the sprite's box (a
+    // circle's box is its diameter square). The physics body, the collider,
+    // drawing, overlaps and joints all stay on the whole sprite; only the
+    // numbers x, y, pos (and what moves by them: moveTowards, distanceTo...)
+    // are the origin point's.
+    //   * Setting it on a sprite that exists changes nothing on screen: x and y
+    //     now read as the new point, and writing them moves the sprite by it.
+    //   * As a group default, new group.Sprite(x, y, w, h) puts the ORIGIN
+    //     point at x, y (so a 'corner' group is made from the top-left).
+    //   * Rotation turns the sprite about its middle and the origin point goes
+    //     round with it (x and y change as it turns).
+    //   * Changing w or h keeps the origin point still and moves the middle,
+    //     so a bar with origin 'left' grows to the right.
+    // In 'math' mode (y up) 'top' is the larger y. A value that is not a string
+    // is kept as a plain field, as `mouse` is, so a sketch's own `origin` field
+    // still works; a string that is not an origin name throws.
+    get origin() { return this._origin; }
+    set origin(v) {
+      if (typeof v !== 'string') {
+        Object.defineProperty(this, 'origin', { value: v, writable: true, configurable: true, enumerable: true });
+        return;
+      }
+      this._origin = _originName(v, 'sprite.origin');
+      this._prevPos = null; // the point moved, not the sprite: no phantom jump in prevPos
+    }
+    // The body's own centre, in pixels: what the engine means by "where the sprite is".
+    _centre() { const p = this._body.getPosition(); return { x: p.x * PXM, y: p.y * PXM }; }
+    // From the centre to the origin point, in pixels, turned with the sprite.
+    _originOffset() {
+      const f = ORIGIN_VEC_[this._origin];
+      const lx = f[0] * (this._physW || 0) / 2;
+      const ly = f[1] * (this._physH || 0) / 2 * (ORIGIN_ === 'math' ? -1 : 1);
+      const a = this._body.getAngle();
+      if (a === 0) return [lx, ly];
+      const c = Math.cos(a), s = Math.sin(a);
+      return [lx * c - ly * s, lx * s + ly * c];
+    }
+    // A size change keeps the origin point where it is (null: nothing to keep).
+    _originKeep() { return this._origin === 'center' ? null : { x: this.x, y: this.y }; }
+    _originRestore(p) { if (p) this._pos._write(p.x, p.y); }
 
     get shape() { return this._shape; }
     set shape(s) { this._shape = _shapeName(s); this._buildFixture(); }
@@ -1739,7 +1818,12 @@
     // shorthand size setter for circular sprites (group default + per-sprite,
     // e.g. `apples.diameter = 20`, `leftWheel.diameter = 20`).
     get diameter() { return this.w; }
-    set diameter(v) { _size(v, 'sprite.diameter'); this._w = v; this._h = v; this._shape = 'circle'; this._buildFixture(); }
+    set diameter(v) {
+      _size(v, 'sprite.diameter');
+      const keep = this._originKeep();
+      this._w = v; this._h = v; this._shape = 'circle'; this._buildFixture();
+      this._originRestore(keep);
+    }
 
     // Aliases for numbers the sprite already has. None of these is a new
     // capability — they exist because a student arriving from p5/the reference API
@@ -1974,7 +2058,9 @@
     // up itself (hp, points): set those on the copy. Joining the same groups
     // is what lets `player.colliding(pipes)` see the copy too.
     clone() {
-      const c = new Sprite(this.x, this.y, this.w, this.h);
+      const m = this._centre(); // made at the middle, then given the same origin: same place on screen
+      const c = new Sprite(m.x, m.y, this.w, this.h);
+      c._origin = this._origin;
       // physics: the raw knobs, then one fixture rebuild with all of them
       c._shape = this._shape;
       c._bodyType = this._bodyType;
@@ -2080,7 +2166,8 @@
     _bounds() {
       const w = this._shape === 'circle' ? this.w : this.w;
       const h = this._shape === 'circle' ? this.w : this.h;
-      return { l: this.x - w / 2, r: this.x + w / 2, t: this.y - h / 2, b: this.y + h / 2 };
+      const c = this._centre();
+      return { l: c.x - w / 2, r: c.x + w / 2, t: c.y - h / 2, b: c.y + h / 2 };
     }
 
     // The touch verbs, one table for all six (and the same words on Group,
@@ -2137,7 +2224,8 @@
         return a.some((af) => b.some((bf) => pl.testOverlap(af.getShape(), 0, bf.getShape(), 0, aTransform, bTransform)));
       }
       if (this._shape === 'circle' && other._shape === 'circle') {
-        const dx = this.x - other.x, dy = this.y - other.y;
+        const a = this._centre(), b = other._centre();
+        const dx = a.x - b.x, dy = a.y - b.y;
         const rr = this.w / 2 + other.w / 2;
         return dx * dx + dy * dy <= rr * rr;
       }
@@ -2314,7 +2402,7 @@
       // below its middle (else a sprite whose first use is jump() would refuse
       // its first jump off the floor).
       if (st.born === FRAME_) {
-        this.colliding(under, (_s, o) => { if (solid(o) && st.down * (o.y - this.y) > 0) found = true; });
+        this.colliding(under, (_s, o) => { if (solid(o) && st.down * (o._centre().y - this._centre().y) > 0) found = true; });
       } else {
         st.feet.overlaps(under, (_f, o) => { if (solid(o)) found = true; });
       }
@@ -2400,9 +2488,10 @@
 
     _draw() {
       if (!this.visible) return;
+      const mid = this._centre(); // drawn about the body's middle, whatever `origin` says
       CTX_.save();
       CTX_.globalAlpha = this.opacity;
-      CTX_.translate(this.x, this.y);
+      CTX_.translate(mid.x, mid.y);
       CTX_.rotate((this.rotation * Math.PI) / 180);
       CTX_.scale(this.scale.x, this.scale.y);
       // 'math' mode draws through a y-flipped canvas (see _applyFrame). The
@@ -2466,7 +2555,7 @@
       if (this.debug) {
         CTX_.save();
         CTX_.globalAlpha = this.opacity;
-        CTX_.translate(this.x, this.y);
+        CTX_.translate(mid.x, mid.y);
         CTX_.rotate((this.rotation * Math.PI) / 180);
         CTX_.strokeStyle = 'lime';
         CTX_.lineWidth = 1;
@@ -2495,7 +2584,7 @@
       if (this.text || this.text === 0) {
         CTX_.save();
         CTX_.globalAlpha = this.opacity;
-        CTX_.translate(this.x, this.y);
+        CTX_.translate(mid.x, mid.y);
         if (ORIGIN_ === 'math') CTX_.scale(1, -1); // read upright through the flipped frame
         CTX_.font = `${this.textSize}px monospace`;
         CTX_.textAlign = 'center';
@@ -2981,6 +3070,7 @@
       class GroupSprite extends Sprite {
         constructor(...args) {
           super(...args);
+          const madeAt = this._centre(); // where new group.Sprite(x, y) was asked to put it
           // The group's settings first (in the order they were last
           // written), then any field the sketch made up itself (hp, points).
           if (group._defaults) for (const [key, v] of group._defaults) this[key] = v;
@@ -2991,6 +3081,9 @@
           if (group._groupImage != null) this.image = group._groupImage;
           if (group._groupTexture != null) this.texture = group._groupTexture;
           if (group._groupPattern != null) this.pattern = group._groupPattern;
+          // A group whose origin is not the middle: x and y of the constructor
+          // are THAT point, so it is placed now that every size is known.
+          if (this._origin !== 'center') this._pos._write(madeAt.x, madeAt.y);
           group.push(this);
         }
       }
@@ -3194,7 +3287,8 @@
       let culled = 0;
       // Snapshot first: deleting a member mutates the array underneath us.
       for (const s of [...this]) {
-        if (s.x < minX || s.y < minY || s.x > maxX || s.y > maxY) {
+        const m = s._centre(); // where the body is, whatever the sprite's origin says
+        if (m.x < minX || m.y < minY || m.x > maxX || m.y > maxY) {
           culled++;
           if (cb) cb(s, culled);
           else s.delete();
@@ -3217,11 +3311,12 @@
     'text', 'textColor', 'textFill', 'textSize', 'textStroke', 'textStrokeWeight',
     'w', 'h', 'width', 'height', 'diameter', 'd', 'r', 'radius', 'shape',
     'collider', 'body', 'physicsType', 'bounciness', 'friction', 'density',
-    'drag', 'rotationDrag', 'rotationLock', 'gravityScale',
+    'drag', 'rotationDrag', 'rotationLock', 'gravityScale', 'origin',
   ];
   const GROUP_CHECK_ = {};
   for (const k of ['w', 'h', 'width', 'height', 'diameter', 'd', 'r', 'radius']) GROUP_CHECK_[k] = _size;
   for (const k of ['bounciness', 'friction', 'density', 'drag', 'rotationDrag', 'gravityScale']) GROUP_CHECK_[k] = _num;
+  GROUP_CHECK_.origin = _originName;
   for (const prop of GROUP_CASCADE_) {
     Object.defineProperty(Group.prototype, prop, {
       configurable: true,
@@ -3400,7 +3495,7 @@
   // was written out three times, and getSpriteAt's copy lacked the HUD case).
   function _spriteNear(s, x, y, radius) {
     if (s.screenSpace) { const o = _frameOrigin(); x -= o.x; y -= o.y; }
-    if (s.shape === 'circle') return Math.hypot(x - s.x, y - s.y) <= s.w / 2 + radius;
+    if (s.shape === 'circle') { const m = s._centre(); return Math.hypot(x - m.x, y - m.y) <= s.w / 2 + radius; }
     const b = s._bounds();
     const nx = Math.max(b.l, Math.min(x, b.r));
     const ny = Math.max(b.t, Math.min(y, b.b));
@@ -3568,7 +3663,8 @@
     falloff = falloff === undefined ? 0.1 : falloff;
     for (const s of ALL_) {
       if (s._dead || s._sensor) continue;
-      const dx = s.x - x, dy = s.y - y;
+      const m = s._centre();
+      const dx = m.x - x, dy = m.y - y;
       const d = Math.hypot(dx, dy);
       if (d === 0 || d > radius) continue;
       // 1 at the centre, `falloff` at the rim
@@ -3643,8 +3739,9 @@
     // opt.anchor is in facade pixels (world coords); planck wants local anchors.
     // `!== undefined` (not `||`/ternary-on-truthy) — an explicit anchor of 0
     // is a legitimate coordinate, not "absent". `||` silently discarded it.
-    const ax = (opt && opt.anchor && opt.anchor.x !== undefined) ? opt.anchor.x : a.x;
-    const ay = (opt && opt.anchor && opt.anchor.y !== undefined) ? opt.anchor.y : a.y;
+    const ac = a._centre(); // the default anchor is the body's middle, not its origin point
+    const ax = (opt && opt.anchor && opt.anchor.x !== undefined) ? opt.anchor.x : ac.x;
+    const ay = (opt && opt.anchor && opt.anchor.y !== undefined) ? opt.anchor.y : ac.y;
     const localA = a._body.getLocalPoint(pl.Vec2(ax / PXM, ay / PXM));
     const localB = b._body.getLocalPoint(pl.Vec2(ax / PXM, ay / PXM));
     return { localA, localB };
@@ -3814,7 +3911,8 @@
       // constraint dead — the joint never pulls the bodies together.
       const localA = pl.Vec2(0, 0);
       const localB = pl.Vec2(0, 0);
-      const dx = b.x - a.x, dy = b.y - a.y;
+      const ca = a._centre(), cb = b._centre(); // the joint joins the bodies' middles
+      const dx = cb.x - ca.x, dy = cb.y - ca.y;
       const sep = Math.sqrt(dx * dx + dy * dy) / PXM;
       // `!== undefined`, not a truthy ternary — length: 0 is a legitimate
       // (touching) joint length, not "unspecified".
@@ -3850,8 +3948,9 @@
       // Anchor at the WHEEL's position (body B), not the chassis center:
       // the axle lives at the wheel, and a zero-length spring (both anchors
       // at the chassis center) collapses the suspension on ground contact.
-      const ax = (opt && opt.anchor && opt.anchor.x !== undefined) ? opt.anchor.x : b.x;
-      const ay = (opt && opt.anchor && opt.anchor.y !== undefined) ? opt.anchor.y : b.y;
+      const bc = b._centre();
+      const ax = (opt && opt.anchor && opt.anchor.x !== undefined) ? opt.anchor.x : bc.x;
+      const ay = (opt && opt.anchor && opt.anchor.y !== undefined) ? opt.anchor.y : bc.y;
       const localA = a._body.getLocalPoint(pl.Vec2(ax / PXM, ay / PXM));
       const localB = b._body.getLocalPoint(pl.Vec2(ax / PXM, ay / PXM));
       const axis = (opt && opt.axis) ? pl.Vec2(opt.axis.x, opt.axis.y) : pl.Vec2(0, 1);
@@ -3864,8 +3963,9 @@
       super();
       this._attach(a, b);
       // a = anchor body (usually static), b = dragged sprite
-      const ax = (opt && opt.anchor && opt.anchor.x !== undefined) ? opt.anchor.x : b.x;
-      const ay = (opt && opt.anchor && opt.anchor.y !== undefined) ? opt.anchor.y : b.y;
+      const bc = b._centre();
+      const ax = (opt && opt.anchor && opt.anchor.x !== undefined) ? opt.anchor.x : bc.x;
+      const ay = (opt && opt.anchor && opt.anchor.y !== undefined) ? opt.anchor.y : bc.y;
       const localA = a._body.getLocalPoint(pl.Vec2(ax / PXM, ay / PXM));
       const localB = b._body.getLocalPoint(pl.Vec2(ax / PXM, ay / PXM));
       // maxForce: 0 is a legitimate (inert) grabber, not "unspecified".
@@ -3894,7 +3994,8 @@
     constructor(a, b) {
       super();
       this._attach(a, b);
-      const worldAnchor = pl.Vec2(a.x / PXM, a.y / PXM);
+      const ac = a._centre();
+      const worldAnchor = pl.Vec2(ac.x / PXM, ac.y / PXM);
       const localA = a._body.getLocalPoint(worldAnchor);
       const localB = b._body.getLocalPoint(worldAnchor);
       const referenceAngle = b._body.getAngle() - a._body.getAngle();
@@ -4098,8 +4199,9 @@
         const sin = Math.abs(Math.sin(angle)), cos = Math.abs(Math.cos(angle));
         const hw = Math.max(w, w * cos + h * sin) / 2 + 1;
         const hh = Math.max(h, h * cos + w * sin) / 2 + 1;
-        b.l = Math.min(b.l, s.x - hw); b.r = Math.max(b.r, s.x + hw);
-        b.t = Math.min(b.t, s.y - hh); b.b = Math.max(b.b, s.y + hh);
+        const m = s._centre();
+        b.l = Math.min(b.l, m.x - hw); b.r = Math.max(b.r, m.x + hw);
+        b.t = Math.min(b.t, m.y - hh); b.b = Math.max(b.b, m.y + hh);
       }
       const l = Math.min(b.l, b.r), r = Math.max(b.l, b.r);
       const t = Math.min(b.t, b.b), bt = Math.max(b.t, b.b);
@@ -4230,7 +4332,7 @@
       const tw = (String(s.text).length + 2) * (Math.abs(s.textSize) || 16) + (Math.abs(s._textStrokeWeight) || 0);
       if (tw > reach) reach = tw;
     }
-    const x = s.x, y = s.y;
+    const m = s._centre(), x = m.x, y = m.y; // it is drawn about the body's middle
     return x + reach < v.l || x - reach > v.r || y + reach < v.t || y - reach > v.b;
   }
 

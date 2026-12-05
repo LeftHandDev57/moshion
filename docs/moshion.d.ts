@@ -130,16 +130,29 @@ declare class Sprite {
   constructor(x: number, y: number, d: number, collider: Collider);
   constructor(x: number, y: number, w: number, h: number, collider: Collider);
 
-  /** Where the sprite is (its centre), live: `player.pos = createVector(100, 50)` or `[100, 50]` moves it there, and Vector methods such as `player.pos.set(100, 50)` work on it too. */
+  /** Where the sprite is (its origin point, the centre unless `origin` says otherwise), live: `player.pos = createVector(100, 50)` or `[100, 50]` moves it there, and Vector methods such as `player.pos.set(100, 50)` work on it too. */
   pos: Vector;
   /** How fast it moves, in pixels per frame. `player.vel.x = 3`, or `player.vel = createVector(3, 0)` to set both. */
   vel: Vector;
   /** @deprecated Another name for pos: use pos instead. */
   position: Vector;
-  /** The x of the sprite's centre, in pixels. */
+  /** The x of the sprite's origin, in pixels: its middle, unless you changed `origin`. */
   x: number;
-  /** The y of the sprite's centre, in pixels. */
+  /** The y of the sprite's origin, in pixels: its middle, unless you changed `origin`. */
   y: number;
+  /** Which point of the sprite its `x` and `y` mean. 'center' (the default),
+   *  'corner' (the top-left; also 'topLeft'), 'top', 'topRight', 'left', 'right',
+   *  'bottomLeft', 'bottom' or 'bottomRight'. With `origin = 'corner'`, a sprite
+   *  at x = 0, y = 0 has its top-left corner on the canvas corner, and reading
+   *  `x` gives its left edge. Only the numbers change: the sprite's shape,
+   *  collisions, picture and rotation stay on the whole sprite, and it turns
+   *  about its middle (the point goes round with it). Setting `origin` on a
+   *  sprite that exists does not move it: `x` and `y` just read as the new
+   *  point. Changing `w` or `h` keeps that point still (a bar with origin 'left'
+   *  grows to the right). On a circle the point is on the box around it. In
+   *  math mode (y up) 'top' is the larger y. A group's `origin` is a default
+   *  too: `new group.Sprite(0, 0, 100, 50)` puts the origin at (0, 0). */
+  origin: 'center' | 'corner' | 'topLeft' | 'top' | 'topRight' | 'left' | 'right' | 'bottomLeft' | 'bottom' | 'bottomRight';
   /** Fill colour of the shape, any CSS colour: 'red', '#ff79c6', rgba(255, 0, 0, 0.5). */
   color: string;
   /** Degrees. Positive turns clockwise in the default mode and
@@ -320,7 +333,7 @@ declare class Sprite {
   // Distance and bearing to another point or sprite. angleTo uses the same
   // degree convention as .rotation and .direction (0 is right; 90 is down by
   // default and up in math mode).
-  /** Distance in pixels from this sprite's centre to a point or another sprite. */
+  /** Distance in pixels from this sprite's origin (its centre unless `origin` says otherwise) to a point or another sprite. */
   distanceTo(x: number, y: number): number;
   distanceTo(target: { x: number; y: number }): number;
   /** The angle in degrees from this sprite to a point or another sprite (0 is right). */
@@ -550,7 +563,7 @@ declare class Sensor {
  * later with `new group.Sprite()`: color, stroke, layer, visible, opacity,
  * text and its styling, size (w, h, diameter...), shape, collider,
  * bounciness, friction, density, drag, rotationDrag, rotationLock,
- * gravityScale, and image / texture / pattern. Where a sprite is and how it
+ * gravityScale, origin, textureFit, and image / texture / pattern. Where a sprite is and how it
  * moves (x, y, vel, rotation, life) are not passed on to existing members.
  * A field you make up (`enemies.hp = 3`) is a starting value for new
  * members only.

@@ -7,6 +7,16 @@ the latest tag.
 
 ## Unreleased
 
+- `sprite.origin` (#163): which point of the sprite its `x` and `y` mean.
+  'center' (the default, nothing changes), 'corner' (also 'topLeft'), 'top',
+  'topRight', 'left', 'right', 'bottomLeft', 'bottom', 'bottomRight'. Only the
+  numbers change; the body, collider, drawing, overlaps, hit tests, joints and
+  explosions stay on the whole sprite, and it still turns about its middle (the
+  point goes round with it). Setting it on an existing sprite does not move it
+  (`x`, `y` re-read as the new point); a group's `origin` is a default, and
+  `new group.Sprite(x, y, ...)` puts the origin point at x, y. Changing `w` or
+  `h` keeps the origin point still.
+
 - `sprite.tween(property, seconds, target, type, loops)` (#162), for example
   `player.tween('x', 1.5, 400, 'easeInOut', 3)`: glides x, y, rotation, scale,
   opacity, w or h to a new value. Types: 'linear' (default), 'easeIn',

@@ -70,7 +70,7 @@ function drawTop() {
     {
       id: 'position-rotation-scale',
       title: "Position, rotation, scale",
-      body: `\`.x\` and \`.y\` are the center of the sprite, not the top-left corner. A sprite at (200, 200) has its middle at (200, 200).
+      body: `\`.x\` and \`.y\` are the center of the sprite, not the top-left corner. A sprite at (200, 200) has its middle at (200, 200). (If you would rather count from a corner or an edge, see \`origin\` on the next page.)
 
 \`.rotation\` is in degrees. 90 is a quarter turn, 180 is a half turn, 360 is a full turn.
 
@@ -118,6 +118,63 @@ function drawTop() {
 
 function draw() {
   background('#222');
+}`,
+    },
+    {
+      id: 'origin',
+      title: "origin: which point x and y mean",
+      body: `By default a sprite's \`x\` and \`y\` are its middle. \`sprite.origin\` changes which point of the sprite they mean. The choices are 'center' (the default), 'corner' (the top-left corner, also spelt 'topLeft'), 'top', 'topRight', 'left', 'right', 'bottomLeft', 'bottom' and 'bottomRight'.
+
+With \`origin = 'corner'\`, a sprite at x = 0, y = 0 has its top-left corner on the corner of the canvas, and reading \`sprite.x\` gives its left edge. With 'bottom', \`sprite.y\` is the bottom edge, which is handy for something that stands on the ground: put it at the height of the floor and it stands on it.
+
+Only the numbers change. The sprite is still the same shape and size, it collides, overlaps and is drawn exactly as before, and it still turns about its middle when you rotate it. The point you chose goes round with it, so \`x\` and \`y\` change while a corner-origin sprite spins.
+
+Setting \`origin\` on a sprite that already exists does not move it: it stays where it is on the screen, and \`x\` and \`y\` simply start to mean the new point. To put the new point somewhere, set \`x\` and \`y\` afterwards. On a group, \`origin\` is a default like \`color\` is: \`new bricks.Sprite(0, 0, 100, 50)\` puts the point at (0, 0), so a group with the corner origin is made from its top-left corner. (\`Tiles\` builds the same way, so a corner group starts its grid at the corner.)
+
+Changing \`w\` or \`h\` keeps your point still and moves the rest of the sprite, so a health bar with origin 'left' shrinks and grows from its left edge. A circle has no corners, so its point is on the square box around it. In math mode (\`world.origin = 'math'\`, y going up) 'top' is the bigger y.
+
+In the example the blue box has the normal origin and the red box has the 'corner' origin. Both were given x = 100, y = 100, so the white dot (at 100, 100) is the middle of the blue box and the top-left corner of the red one. The green bar has origin 'left', and its width is tweened, so it shrinks toward its left end.`,
+      code: `let centred, cornered, bar;
+
+function setup() {
+  new Canvas(400, 300);
+  world.gravity.y = 0;
+
+  centred = new Sprite(100, 100, 120, 60);
+  centred.color = 'deepskyblue';
+  centred.collider = 'none';
+
+  cornered = new Sprite(0, 0, 120, 60);
+  cornered.color = 'tomato';
+  cornered.collider = 'none';
+  cornered.origin = 'corner';
+  cornered.x = 100;
+  cornered.y = 100;
+  cornered.opacity = 0.6;
+
+  const dot = new Sprite(100, 100, 8);
+  dot.color = 'white';
+  dot.collider = 'none';
+  dot.layer = 5;
+
+  bar = new Sprite(0, 0, 300, 24);
+  bar.color = 'lightgreen';
+  bar.collider = 'none';
+  bar.origin = 'left';
+  bar.x = 40;
+  bar.y = 250;
+  bar.tween('w', 3, 30, 'easeInOut', 0);
+}
+
+function draw() {
+  background('#222');
+}
+
+function drawTop() {
+  fill('white');
+  textSize(13);
+  text('red x, y: ' + cornered.x.toFixed(0) + ', ' + cornered.y.toFixed(0), 14, 22);
+  text('bar x: ' + bar.x.toFixed(0) + '  width: ' + bar.w.toFixed(0), 14, 280);
 }`,
     },
     {
