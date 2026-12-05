@@ -173,6 +173,80 @@ function draw() {
 }`,
     },
     {
+      id: 'pass-through',
+      title: "Passing through each other: passThru()",
+      body: `Sometimes two kinds of sprites should ignore each other and still hit everything else. Your arrows and your enemy's bolts can fly through one another, but both must stop at a wall and both must hurt the player. Setting \`collider = 'none'\` is not the answer: a sprite with no collider ignores the walls and the player too.
+
+\`a.passThru(b)\` is the answer. \`a\` and \`b\` can each be a sprite or a group, in any mix: sprite and sprite, sprite and group, or group and group. The rule works both ways, so \`b.passThru(a)\` says exactly the same thing.
+
+\`arrows.passThru(bolts)\` makes the arrows and the bolts fly through each other. \`arrows.passThru(bolts, false)\` changes your mind: they collide again. \`shots.passThru(shots)\` lets the members of one group pass through each other.
+
+Sprites that join a group later are covered by the rule too, so you can set it once in \`setup()\` while the groups are still empty. A sprite you take out of a group with \`group.remove(sprite)\` collides with that group again.
+
+Everything else keeps working as before. For a pair that passes through each other, \`colliding()\`, \`collides()\` and \`collided()\` stay at 0 and false, because they never touch, but \`overlaps()\` is still true while they cross. That is handy: you can make the arrow hit the bolt count for something (a score, a spark) without it bouncing. Sensors made with \`addSensor()\` are not affected either.
+
+In the example the orange arrows fly right and hit the grey wall; the blue bolts fly left and hit the green player. They cross in the middle without a bump. The numbers count what happened.`,
+      code: `let arrows, bolts, wall, player;
+let crossings = 0;
+let wallHits = 0;
+let playerHits = 0;
+
+function setup() {
+  new Canvas(400, 300);
+  world.gravity.y = 0;
+
+  wall = new Sprite(390, 150, 20, 300, 'static');
+  wall.color = 'slategray';
+  player = new Sprite(10, 150, 20, 300, 'static');
+  player.color = 'mediumseagreen';
+
+  arrows = new Group();
+  arrows.w = 30;
+  arrows.h = 12;
+  arrows.color = 'orange';
+  bolts = new Group();
+  bolts.w = 30;
+  bolts.h = 12;
+  bolts.color = 'deepskyblue';
+
+  arrows.passThru(bolts);
+
+  every(30, () => {
+    const a = new arrows.Sprite(40, random(40, 260));
+    a.vel.x = 4;
+    const b = new bolts.Sprite(360, random(40, 260));
+    b.vel.x = -4;
+  });
+}
+
+function update() {
+  if (arrows.overlaps(bolts)) {
+    crossings++;
+  }
+  for (const a of [...arrows]) {
+    if (a.colliding(wall)) {
+      wallHits++;
+      a.delete();
+    }
+  }
+  for (const b of [...bolts]) {
+    if (b.colliding(player)) {
+      playerHits++;
+      b.delete();
+    }
+  }
+}
+
+function draw() {
+  background('#222');
+  fill('white');
+  textSize(13);
+  text('frames crossing: ' + crossings, 40, 20);
+  text('arrows on the wall: ' + wallHits, 40, 38);
+  text('bolts on the player: ' + playerHits, 40, 56);
+}`,
+    },
+    {
       id: 'ground-sensors',
       title: "Ground sensors",
       body: `\`player.colliding(ground)\` is \`true\` whenever the player touches the ground anywhere: standing on it, but also pressed against it from the side or bumping it from below. If the floor, the walls and the ceiling are all one group, a jump check written with \`colliding()\` lets the player climb a wall by jumping against it.

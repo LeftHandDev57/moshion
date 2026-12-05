@@ -2214,6 +2214,7 @@
     // matches the real `sprite.delete()` contract (2.3.3/2.3.7/2.3.8).
     delete() {
       this._dead = true;
+      _passForget(this);
       // Every joint attached to this sprite dies with it — destroyed BEFORE
       // the body below, not after: Box2D/planck auto-drops a body's joints
       // the instant the body itself is destroyed, so destroyJoint() on one
@@ -2232,6 +2233,11 @@
     // `sprite.remove()` is used interchangeably with `delete()` in real
     // lesson code (e.g. 2.6.11, 2.6.13) — same full-destroy behavior.
     remove() { this.delete(); }
+
+    // passThru(other, on = true): this sprite and `other` (a sprite or a group)
+    // do not push each other, but each still collides with everything else.
+    // See _passRule() below for how it is done. Returns this sprite.
+    passThru(other, on) { _passThru(this, other, on, 'sprite.passThru(other)'); return this; }
 
     // ---- jumping: jump(ground), maxJumps, jumpPower, jumpsLeft, onGround ----
     //
@@ -2549,6 +2555,83 @@
 
   Sensor.prototype._verb = Sprite.prototype._verb; // one walk for every touch verb
 
+  // ---- passThru (#161) ----------------------------------------------------
+  //
+  // `a.passThru(b)`: a and b (each a Sprite or a Group) do not collide with
+  // each other, but both collide with everything else as usual. The point is
+  // two kinds of projectile that fly through one another yet still hit walls
+  // and the player, which `collider = 'none'` cannot do (it ignores the walls
+  // too).
+  //
+  // How: planck asks Fixture.shouldCollide(other) before it makes a contact
+  // (and again, for a contact that already exists, once the fixture is
+  // flagged by refilter()). The first passThru() call wraps that one method.
+  // A pair with no contact is a pair that never touches, so colliding(),
+  // collides() and collided() are simply 0/false for it, while overlaps() is
+  // the live geometry query it always was and still reports the crossing.
+  // Rules hold the Sprite or Group itself, and a Group's membership is read at
+  // the moment of the question, so a sprite that joins a group later is
+  // covered at once (Group.push/remove refilter the member that moved).
+  // Sensors (addSensor() boxes, collider = 'none') are never filtered: they
+  // make no push, and a feet sensor must keep seeing what passes by.
+  const PASS_RULES_ = []; // { a, b }: each a Sprite or a Group
+  let PASS_HOOKED_ = false;
+  function _passSide(side, s) { return side instanceof Group ? side.includes(s) : side === s; }
+  function _passes(sa, sb) {
+    for (const r of PASS_RULES_) {
+      if ((_passSide(r.a, sa) && _passSide(r.b, sb)) || (_passSide(r.a, sb) && _passSide(r.b, sa))) return true;
+    }
+    return false;
+  }
+  function _hookPassFilter() {
+    if (PASS_HOOKED_) return;
+    PASS_HOOKED_ = true;
+    const proto = pl.Fixture.prototype;
+    const original = proto.shouldCollide;
+    proto.shouldCollide = function (that) {
+      if (PASS_RULES_.length && !this.isSensor() && !that.isSensor()) {
+        const a = this.getBody().getUserData(), b = that.getBody().getUserData();
+        if (a instanceof Sprite && b instanceof Sprite && _passes(a, b)) return false;
+      }
+      return original.call(this, that);
+    };
+  }
+  // Tell planck to ask again about every contact this sprite has, and wake it
+  // so a resting sprite notices (a rule added or removed changes who it touches).
+  function _refilterSprite(s) {
+    if (!s || s._dead || !s._body) return;
+    for (let f = s._body.getFixtureList(); f; f = f.getNext()) f.refilter();
+    s._body.setAwake(true);
+  }
+  function _passThru(self, other, on, call) {
+    if (!(other instanceof Sprite) && !(other instanceof Group)) {
+      throw new TypeError(`${call}: other must be a sprite or a group, like bullets.passThru(enemyBullets), not ${other === null ? 'null' : typeof other === 'string' ? JSON.stringify(other) : typeof other}`);
+    }
+    if (on !== undefined && typeof on !== 'boolean') {
+      throw new TypeError(`${call}: the second argument must be true or false, like bullets.passThru(enemyBullets, false) to go back to colliding, not ${_show(on)}`);
+    }
+    if (self === other && self instanceof Sprite) {
+      throw new TypeError(`${call}: a sprite cannot pass through itself. Pass a different sprite or a group.`);
+    }
+    const same = (r) => (r.a === self && r.b === other) || (r.a === other && r.b === self);
+    if (on === false) {
+      for (let i = PASS_RULES_.length - 1; i >= 0; i--) if (same(PASS_RULES_[i])) PASS_RULES_.splice(i, 1);
+    } else {
+      _hookPassFilter();
+      if (!PASS_RULES_.some(same)) PASS_RULES_.push({ a: self, b: other });
+    }
+    for (const side of [self, other]) {
+      if (side instanceof Group) for (const s of [...side]) _refilterSprite(s);
+      else _refilterSprite(side);
+    }
+  }
+  // A deleted sprite's rules go with it (a Group's rule stays: the group lives on).
+  function _passForget(s) {
+    for (let i = PASS_RULES_.length - 1; i >= 0; i--) {
+      if (PASS_RULES_[i].a === s || PASS_RULES_[i].b === s) PASS_RULES_.splice(i, 1);
+    }
+  }
+
   // ---- animation (2.4.x) --------------------------------------------------
   // Minimal sprite-sheet animation: a named horizontal frame-strip, advanced
   // on a fixed delay. Not the reference API's full texture-atlas system (no multi-row
@@ -2800,6 +2883,7 @@
         if (this.includes(s)) continue; // already a member — a no-op, like the reference API
         if (s && s._groups && !s._groups.includes(this)) s._groups.push(this);
         super.push(s);
+        if (PASS_RULES_.length) _refilterSprite(s); // a passThru() rule may now cover it
         // A group's autoDraw/autoUpdate, once set, reach members that join
         // later too (shCode #124).
         if (s && this._autoDraw !== undefined) s.autoDraw = this._autoDraw;
@@ -2822,6 +2906,7 @@
         const gi = s._groups.indexOf(this);
         if (gi >= 0) s._groups.splice(gi, 1);
       }
+      if (i >= 0 && PASS_RULES_.length) _refilterSprite(s); // it left a group a passThru() rule names
       // Said at the END of the frame, and only if the sprite is still alive
       // then: coins.remove(c); c.remove(); is fine and says nothing.
       if (s instanceof Sprite && !s._dead) REMOVED_FROM_GROUP_.push([s, this, [...(s._groups || [])]]);
@@ -2850,6 +2935,10 @@
       if (diff > 0) { for (let i = 0; i < diff; i++) new this.Sprite(0, 0); }
       else { for (let i = 0; i < -diff; i++) this[0]?.delete(); }
     }
+    // passThru(other, on = true): every member passes through `other` (a sprite or
+    // a group), and so do members that join later. Returns the group.
+    passThru(other, on) { _passThru(this, other, on, 'group.passThru(other)'); return this; }
+
     // The touch verbs, asked of every member (see the table on Sprite):
     // a count verb answers with the longest count, the rest with "any".
     // Every member is visited, so each one's callbacks fire.

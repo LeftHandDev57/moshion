@@ -7,6 +7,14 @@ the latest tag.
 
 ## Unreleased
 
+- `a.passThru(b)` on a sprite or a group (#161): `a` and `b`, each a sprite or a
+  group, stop pushing each other but both still collide with everything else, so
+  two kinds of projectile can fly through one another and still hit walls and
+  the player. Works both ways, covers members that join later, a group may pass
+  through itself, and `a.passThru(b, false)` undoes it. `colliding()`,
+  `collides()` and `collided()` stay 0/false for the pair; `overlaps()` still
+  sees the crossing.
+
 - **Behaviour change:** a texture's hitbox is used automatically. Setting
   `sprite.texture` to a texture saved with a hitbox makes the sprite collide
   like the picture at once, with no `useTextureHitbox()` call. The same goes

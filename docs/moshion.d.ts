@@ -271,8 +271,9 @@ declare class Sprite {
   // * overlaps() is the exception: it is true on EVERY frame the two
   //   overlap, not only the first. It is a question, not a setting: calling
   //   a.overlaps(b) once in setup() does not let a and b pass through each
-  //   other (it does in p5play); set a collider to 'none' for that. For the
-  //   first frame only, use `overlapping(b) === 1`.
+  //   other (it does in p5play); use a.passThru(b) for that, or set a
+  //   collider to 'none' to pass through everything. For the first frame
+  //   only, use `overlapping(b) === 1`.
   //
   // `other` may be a Group: the count verbs answer with the longest count,
   // the rest with "any member". With a callback, cb(self, other) fires once
@@ -290,6 +291,14 @@ declare class Sprite {
   overlapping(other: Sprite | Group, cb?: (self: Sprite, other: Sprite) => void): number;
   /** True on the frame the two shapes stop overlapping. */
   overlapped(other: Sprite | Group, cb?: (self: Sprite, other: Sprite) => void): boolean;
+  /** This sprite and `other` (a sprite or a group) stop pushing each other, but
+   *  both still collide with everything else: two kinds of shot that fly through
+   *  each other and still hit walls and the player. `arrow.passThru(bolts)`;
+   *  `arrow.passThru(bolts, false)` makes them collide again. `colliding()` and
+   *  `collides()` stay 0 and false for that pair; `overlaps()` still tells you
+   *  they cross. Works both ways (`bolts.passThru(arrow)` is the same rule).
+   *  Returns the sprite. */
+  passThru(other: Sprite | Group, on?: boolean): this;
   // Distance and bearing to another point or sprite. angleTo uses the same
   // degree convention as .rotation and .direction (0 is right; 90 is down by
   // default and up in math mode).
@@ -548,6 +557,13 @@ declare class Group extends Array<Sprite> {
   push(...sprites: Sprite[]): number;
   /** True if any member overlaps `other` this frame (see Sprite.overlaps). */
   overlaps(other: Sprite | Group, cb?: (self: Sprite, other: Sprite) => void): boolean;
+  /** Every member (and every sprite that joins later) passes through `other`, a
+   *  sprite or a group: they do not push each other, yet each one still collides
+   *  with everything else. `arrows.passThru(bolts)`; `arrows.passThru(bolts, false)`
+   *  makes them collide again. `colliding()` and `collides()` stay 0 and false for
+   *  that pair, and `overlaps()` still tells you they cross. A group can pass
+   *  through itself: `shots.passThru(shots)`. Returns the group. */
+  passThru(other: Sprite | Group, on?: boolean): this;
   /** The longest count of frames any member has been touching `other`. */
   colliding(other: Sprite | Group, cb?: (self: Sprite, other: Sprite) => void): number;
   /** True on the first frame any member touches `other`. */
