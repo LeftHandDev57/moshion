@@ -264,6 +264,15 @@ declare class Sprite {
    *  drawing changes: the hitbox, `w`, `h` and the smoothing stay as they were. Any
    *  other word throws. A group's `textureFit` is a default for its members. */
   textureFit: 'stretch' | 'cover' | 'contain';
+  /** A colour multiplied over the sprite's picture (or its plain colour), like p5's
+   *  tint(). Only the sprite's own pixels change; see-through parts stay see-through.
+   *  A pale colour keeps the detail ('lightblue'); a strong one darkens it ('blue'
+   *  keeps only the blue in the picture). A see-through colour is a weaker tint:
+   *  'rgba(0, 0, 255, 0.4)'. null (the default) draws the picture as it is. Anything
+   *  that is not a colour in quotes throws. A group's `tint` is a default for its
+   *  members. A sprite too big for the tint to be worked out (over about 2000 pixels
+   *  across) is drawn without it. */
+  tint: string | null;
   /** A picture that repeats at its natural size inside the sprite's shape
    *  (anchored top-left) instead of stretching. For ground, walls and
    *  platforms. An active image or texture takes precedence. Assign null to clear the pattern. */
@@ -571,7 +580,7 @@ declare class Sensor {
  * later with `new group.Sprite()`: color, stroke, layer, visible, opacity,
  * text and its styling, size (w, h, diameter...), shape, collider,
  * bounciness, friction, density, drag, rotationDrag, rotationLock,
- * gravityScale, origin, textureFit, and image / texture / pattern. Where a sprite is and how it
+ * gravityScale, origin, textureFit, tint, and image / texture / pattern. Where a sprite is and how it
  * moves (x, y, vel, rotation, life) are not passed on to existing members.
  * A field you make up (`enemies.hp = 3`) is a starting value for new
  * members only.
@@ -1457,6 +1466,26 @@ declare function rect(x: number, y: number, w: number, h: number, r?: number): v
 declare function line(x1: number, y1: number, x2: number, y2: number): void;
 /** Wipes the whole canvas to see-through. */
 declare function clear(): void;
+/** Changes the pixels that are on the canvas right now, like p5's filter().
+ *  `filter(GRAY)` makes it grey, `filter(INVERT)` flips every colour,
+ *  `filter(THRESHOLD, 0.5)` turns each pixel black or white around that level (0 to 1),
+ *  `filter(POSTERIZE, 4)` cuts each colour to that many levels (2 to 255) and
+ *  `filter(BLUR, 3)` softens it by that many pixels. Sprites are drawn after `draw()`,
+ *  so call it in `drawTop()` to filter the whole picture, sprites included; anything
+ *  you draw after it is not filtered. Nothing sticks: call it every frame. It reads
+ *  the whole canvas, so it is slow on a big one, and BLUR is the slowest.
+ *  A mode that is not one of the five, or an amount out of range, throws. */
+declare function filter(mode: 'gray' | 'invert' | 'threshold' | 'posterize' | 'blur', amount?: number): void;
+/** 'gray', for filter(GRAY). */
+declare const GRAY: 'gray';
+/** 'invert', for filter(INVERT). */
+declare const INVERT: 'invert';
+/** 'threshold', for filter(THRESHOLD, level). */
+declare const THRESHOLD: 'threshold';
+/** 'posterize', for filter(POSTERIZE, levels). */
+declare const POSTERIZE: 'posterize';
+/** 'blur', for filter(BLUR, radius). */
+declare const BLUR: 'blur';
 /** A CSS colour ('red', '#ff79c6'), one number for grey (0-255), grey and
  *  alpha, r, g, b, or r, g, b, alpha. Alpha is 0-255. */
 declare function stroke(c: string | number): void;

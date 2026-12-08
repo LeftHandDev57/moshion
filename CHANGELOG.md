@@ -7,6 +7,19 @@ the latest tag.
 
 ## Unreleased
 
+- `filter()` and `sprite.tint` (#165): p5-style filters and a colour for one
+  sprite. `filter(GRAY)`, `filter(INVERT)`, `filter(THRESHOLD, 0.5)`,
+  `filter(POSTERIZE, 4)` and `filter(BLUR, 3)` change the pixels already on the
+  canvas, whatever the camera is doing, keep see-through pixels see-through and
+  throw a plain TypeError for a bad mode or an amount out of range. Sprites are
+  drawn after `draw()`, so call it in `drawTop()` to filter everything; nothing
+  sticks from one frame to the next. It reads the whole canvas (BLUR most of
+  all), so the docs say to use it on purpose. `sprite.tint = 'lightblue'`
+  multiplies a colour over the sprite's picture or plain colour (a see-through
+  colour is a weaker tint, `null` is none), keeping the sprite's own see-through
+  parts. It is a group default, is copied by `clone()`, and a sprite over about
+  2000 pixels across is drawn untinted. No other drawing changes.
+
 - `sprite.textureFit` (#164): how a picture fills its sprite. 'stretch' (the
   default, exactly as before) squeezes it to the sprite's w x h, 'cover' keeps
   its shape and fills the sprite (centred, the overflow cropped) and 'contain'

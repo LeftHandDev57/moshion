@@ -184,6 +184,41 @@ function drawTop() {
 }`,
     },
     {
+      id: 'tint',
+      title: "tint: colouring a sprite's picture",
+      body: `\`sprite.tint\` multiplies a colour over a sprite's picture, the way a coloured piece of glass would: \`coin.tint = 'lightblue'\`. It works on a texture, an image, an animation and a plain coloured sprite. Only the sprite's own pixels change; the see-through parts of the picture stay see-through, so a round coin does not turn into a blue square.
+
+Multiplying means the tint can only take colour away. A pale tint such as 'lightblue' or 'pink' keeps the detail and gives the picture a wash of that colour. A strong tint is much darker: 'blue' keeps only the blue part of every pixel, so most pictures go very dark. For a weaker effect give the colour an alpha, which is how strong it is from 0 to 1: \`'rgba(0, 0, 255, 0.4)'\` is a blue tint at 40 percent.
+
+\`sprite.tint = null\` puts the picture back as it was, and that is the default. On a group, \`tint\` is a default like \`texture\`: it reaches the sprites in the group and the ones made later. A tint that is not a colour in quotes is an error. A sprite more than about 2000 pixels across is drawn without its tint, so a world-wide floor does not slow the game. (To change the whole canvas, including the background, see \`filter()\` in the Canvas section.)
+
+In the example the same coin is drawn four times: untinted, with a pale blue tint, with a 'rgba' red at half strength, and with a strong 'blue'.`,
+      code: `function setup() {
+  new Canvas(500, 220);
+  world.gravity.y = 0;
+  const tints = [null, 'lightblue', 'rgba(255, 0, 0, 0.5)', 'blue'];
+  for (let i = 0; i < 4; i++) {
+    const s = new Sprite(70 + i * 120, 100, 80, 80);
+    s.collider = 'none';
+    s.texture = 'coin';
+    s.tint = tints[i];
+  }
+}
+
+function draw() {
+  background('#eee');
+}
+
+function drawTop() {
+  fill('#222');
+  textSize(13);
+  text('none', 55, 170);
+  text('lightblue', 150, 170);
+  text('red, half strength', 218, 170);
+  text('blue', 415, 170);
+}`,
+    },
+    {
       id: 'texture-catalog',
       title: "Every texture name",
       body: `moSHion ships 126 pixel-art textures. Every name below works the same way: \`sprite.texture = 'coin'\`, \`sprite.texture = 'slime'\`.

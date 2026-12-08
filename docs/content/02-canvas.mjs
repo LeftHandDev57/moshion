@@ -94,6 +94,52 @@ function draw() {
 }`,
     },
     {
+      id: 'filters',
+      title: "filter(): grey, invert, threshold, posterize and blur",
+      body: `\`filter()\` changes the picture that is on the canvas, like a photo filter. There are five, and each is a word you write without quotes: \`filter(GRAY)\` takes the colour out, \`filter(INVERT)\` flips every colour to its opposite, \`filter(THRESHOLD)\` makes every pixel black or white, \`filter(POSTERIZE)\` cuts the colours down to a few flat ones, and \`filter(BLUR)\` softens everything.
+
+Three of them take a second number. \`filter(THRESHOLD, 0.3)\` is the level, from 0 to 1: a lower number turns more of the picture white (the default is 0.5). \`filter(POSTERIZE, 3)\` is how many levels each colour is cut to, from 2 to 255 (the default is 4). \`filter(BLUR, 6)\` is how many pixels to soften by (the default is 3).
+
+A filter works on what is already on the canvas, and sprites are drawn after \`draw()\`. So to filter the whole picture, sprites included, call \`filter()\` in \`drawTop()\`, and draw your score or other text AFTER it so the words stay sharp. Nothing sticks: the next frame starts clean, so call it every frame for as long as you want the look. To make a "blue" look, give a sprite a \`tint\` instead (see the Art and animation section).
+
+A filter reads every pixel of the canvas, so it costs more on a big canvas, and BLUR costs the most. Use it on purpose, and try a smaller canvas if the game starts to stutter. A word that is not one of the five, or an amount outside its range, is an error that says what it expected.
+
+In the example, press the space bar to move through all five.`,
+      code: `let modes = [null, GRAY, INVERT, THRESHOLD, POSTERIZE, BLUR];
+let names = ['none', 'GRAY', 'INVERT', 'THRESHOLD', 'POSTERIZE', 'BLUR'];
+let pick = 0;
+
+function setup() {
+  new Canvas(400, 300);
+  world.gravity.y = 0;
+  const colours = ['tomato', 'gold', 'limegreen', 'dodgerblue', 'orchid'];
+  for (let i = 0; i < 5; i++) {
+    const s = new Sprite(60 + i * 70, 150, 50);
+    s.color = colours[i];
+    s.collider = 'none';
+  }
+}
+
+function update() {
+  if (kb.presses(' ')) {
+    pick = (pick + 1) % modes.length;
+  }
+}
+
+function draw() {
+  background('#334');
+}
+
+function drawTop() {
+  if (modes[pick]) {
+    filter(modes[pick]);
+  }
+  fill('white');
+  textSize(16);
+  text('filter: ' + names[pick] + '   (space = next)', 12, 28);
+}`,
+    },
+    {
       id: 'shapes',
       title: "Drawing plain shapes",
       body: `Not everything on screen has to be a sprite. Inside \`draw()\` you can paint a shape straight onto the canvas: \`rect(x, y, w, h)\`, \`square(x, y, size)\`, \`circle(x, y, diameter)\` and \`line(x1, y1, x2, y2)\`. These have no physics and nothing collides with them; they are just pixels, redrawn every frame after \`background()\`.

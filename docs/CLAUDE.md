@@ -78,6 +78,7 @@ bun tests/gaps.spec.mjs           # broadphase exactness, culling, square, Tiles
 bun tests/texture-options.spec.mjs # saveTexture {hitbox, smooth}, sprite.useTextureHitbox(), background('textureName'), on real pixels
 bun tests/texture-hitbox-auto.spec.mjs # a texture's hitbox applies by itself on .texture =, groups, clones; switching, null, useTextureHitbox(false) sticky
 bun tests/math-origin.spec.mjs    # world.origin = 'math' (centre, y up) + showGrid/showMouse; default unchanged
+bun tests/filters.spec.mjs        # filter(GRAY|INVERT|THRESHOLD|POSTERIZE|BLUR) and sprite.tint, on real pixels
 bun tests/tiles-perf.bench.mjs    # NOT a spec: frame cost with 300..2400 tile sprites
 ```
 

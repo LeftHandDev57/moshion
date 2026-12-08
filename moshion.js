@@ -947,6 +947,33 @@
     throw new TypeError(`${where} must be 'stretch', 'cover' or 'contain', like sprite.textureFit = 'cover', not ${_show(v)}`);
   }
 
+  // sprite.tint (#165): a CSS colour string, or null for none.
+  function _tintName(v, where) {
+    if (v === null || v === undefined) return null;
+    const ok = typeof v === 'string' && v.trim() !== '' &&
+      !(global.CSS && global.CSS.supports && !global.CSS.supports('color', v.trim()));
+    if (!ok) throw new TypeError(`${where} must be a colour in quotes, like sprite.tint = 'lightblue' or 'rgba(0, 0, 255, 0.4)', or null for none, not ${_show(v)}`);
+    return v.trim();
+  }
+  // Two scratch canvases for tinted sprites, shared by every sprite and only ever grown.
+  const TINT_MAX_ = 2048;
+  const TINT_SCRATCH_ = [null, null];
+  function _tintScratch(i, w, h) {
+    let t = TINT_SCRATCH_[i];
+    if (!t) {
+      const canvas = document.createElement('canvas');
+      t = TINT_SCRATCH_[i] = { canvas, ctx: canvas.getContext('2d') };
+    }
+    if (t.canvas.width < w) t.canvas.width = w;
+    if (t.canvas.height < h) t.canvas.height = h;
+    t.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    t.ctx.globalAlpha = 1;
+    t.ctx.globalCompositeOperation = 'source-over';
+    t.ctx.imageSmoothingEnabled = true;
+    t.ctx.clearRect(0, 0, t.canvas.width, t.canvas.height);
+    return t;
+  }
+
   // `sprite.vel = createVector(3, 0)`, `sprite.pos = {x, y}`, `[x, y]`: the
   // numbers to copy INTO a live vector. Assigning used to swap the live proxy
   // for the plain object, so the sprite stopped answering to physics with no
@@ -1171,6 +1198,7 @@
       this._groups = []; // every Group this sprite currently belongs to (incl. allSprites)
       this._origin = 'center'; // which point x and y mean, see `origin`
       this._textureFit = 'stretch'; // how a picture fills the sprite, see `textureFit`
+      this._tint = null; // a colour multiplied over the picture, see `tint`
 
       // real p5play Sprite surface (D2: add the knob, keep moSHion's current
       // effective default so no existing sketch changes behavior).
@@ -2004,6 +2032,14 @@
     get textureFit() { return this._textureFit; }
     set textureFit(v) { this._textureFit = _fitName(v, 'sprite.textureFit'); }
 
+    // tint (#165): a colour MULTIPLIED over the sprite's picture (or its plain colour),
+    // like p5's tint(). Only the sprite's own pixels change: see-through parts stay
+    // see-through. A pale colour keeps the detail ('lightblue'); a strong one darkens
+    // ('blue' keeps only the blue in the picture). A see-through colour is a weaker
+    // tint: 'rgba(0, 0, 255, 0.4)'. null (the default) draws the picture as it is.
+    get tint() { return this._tint; }
+    set tint(v) { this._tint = _tintName(v, 'sprite.tint'); }
+
     // pattern: a picture that REPEATS inside the sprite's shape at its natural
     // size, anchored to the sprite's top-left, instead of stretching like
     // `image` does. For big surfaces (ground, walls, platforms) where a stretched
@@ -2079,6 +2115,7 @@
       const c = new Sprite(m.x, m.y, this.w, this.h);
       c._origin = this._origin;
       c._textureFit = this._textureFit;
+      c._tint = this._tint;
       // physics: the raw knobs, then one fixture rebuild with all of them
       c._shape = this._shape;
       c._bodyType = this._bodyType;
@@ -2504,19 +2541,44 @@
       return sensor;
     }
 
-    _draw() {
-      if (!this.visible) return;
-      const mid = this._centre(); // drawn about the body's middle, whatever `origin` says
-      CTX_.save();
-      CTX_.globalAlpha = this.opacity;
-      CTX_.translate(mid.x, mid.y);
-      CTX_.rotate((this.rotation * Math.PI) / 180);
-      CTX_.scale(this.scale.x, this.scale.y);
-      // 'math' mode draws through a y-flipped canvas (see _applyFrame). The
-      // coloured rect and circle are symmetric about the centre, so flipping
-      // back here changes nothing for them, and it is what turns a picture, an
-      // emoji or a tiling pattern the right way up again.
-      if (ORIGIN_ === 'math') CTX_.scale(1, -1);
+    // A tinted sprite: paint it into a scratch canvas, multiply the tint over it there (keeping its
+    // own see-through parts), then draw that onto the game canvas through the sprite's transform.
+    // The scratch is drawn at the sprite's scale so a scaled-up picture stays sharp.
+    _paintTinted() {
+      const k = Math.min(4, Math.max(1, Math.abs(this.scale.x), Math.abs(this.scale.y)));
+      const pad = Math.ceil((this.strokeWeight || 0) * k) + 2;
+      const sw = Math.ceil(Math.abs(this.w) * k) + pad * 2, sh = Math.ceil(Math.abs(this.h) * k) + pad * 2;
+      // A sprite too big for a scratch (a world-wide floor) is drawn untinted rather than slowing every frame.
+      if (!(sw > 0 && sh > 0) || sw > TINT_MAX_ || sh > TINT_MAX_) { this._paintArt(); return; }
+      const A = _tintScratch(0, sw, sh), B = _tintScratch(1, sw, sh);
+      const main = CTX_;
+      CTX_ = A.ctx;
+      A.ctx.save();
+      try {
+        A.ctx.translate(sw / 2, sh / 2);
+        A.ctx.scale(k, k);
+        this._paintArt();
+      } finally { A.ctx.restore(); CTX_ = main; }
+      // B: the tint colour, cut to the picture's shape.
+      B.ctx.fillStyle = this._tint;
+      B.ctx.fillRect(0, 0, sw, sh);
+      B.ctx.globalCompositeOperation = 'destination-in';
+      B.ctx.drawImage(A.canvas, 0, 0, sw, sh, 0, 0, sw, sh);
+      B.ctx.globalCompositeOperation = 'source-over';
+      // A: the picture times the tint.
+      A.ctx.globalCompositeOperation = 'multiply';
+      A.ctx.drawImage(B.canvas, 0, 0, sw, sh, 0, 0, sw, sh);
+      A.ctx.globalCompositeOperation = 'source-over';
+      const smooth = main.imageSmoothingEnabled;
+      if (this._texture && !this._textureSmooth) main.imageSmoothingEnabled = false;
+      main.drawImage(A.canvas, 0, 0, sw, sh, -sw / (2 * k), -sh / (2 * k), sw / k, sh / k);
+      main.imageSmoothingEnabled = smooth;
+    }
+
+    // The picture (or plain shape) in the sprite's own frame: the origin is its middle and the
+    // caller has already applied position, rotation and scale. Split out of _draw() so a tinted
+    // sprite can paint it into a scratch canvas first (see _paintTinted).
+    _paintArt() {
       // Art that is still loading draws nothing (no flash of the colored block
       // before the picture pops in); art that FAILED to load falls back to the
       // colored shape, so a typo in a URL shows a block, not an invisible sprite.
@@ -2567,6 +2629,22 @@
           if (this.stroke) { CTX_.strokeStyle = this.stroke; CTX_.lineWidth = this.strokeWeight; CTX_.strokeRect(-this.w / 2, -this.h / 2, this.w, this.h); }
         }
       }
+    }
+
+    _draw() {
+      if (!this.visible) return;
+      const mid = this._centre(); // drawn about the body's middle, whatever `origin` says
+      CTX_.save();
+      CTX_.globalAlpha = this.opacity;
+      CTX_.translate(mid.x, mid.y);
+      CTX_.rotate((this.rotation * Math.PI) / 180);
+      CTX_.scale(this.scale.x, this.scale.y);
+      // 'math' mode draws through a y-flipped canvas (see _applyFrame). The
+      // coloured rect and circle are symmetric about the centre, so flipping
+      // back here changes nothing for them, and it is what turns a picture, an
+      // emoji or a tiling pattern the right way up again.
+      if (ORIGIN_ === 'math') CTX_.scale(1, -1);
+      if (this._tint) this._paintTinted(); else this._paintArt();
       CTX_.restore();
 
       // debug: collider outline, drawn rotated but NOT scaled (matches
@@ -3354,13 +3432,14 @@
     'text', 'textColor', 'textFill', 'textSize', 'textStroke', 'textStrokeWeight',
     'w', 'h', 'width', 'height', 'diameter', 'd', 'r', 'radius', 'shape',
     'collider', 'body', 'physicsType', 'bounciness', 'friction', 'density',
-    'drag', 'rotationDrag', 'rotationLock', 'gravityScale', 'origin', 'textureFit',
+    'drag', 'rotationDrag', 'rotationLock', 'gravityScale', 'origin', 'textureFit', 'tint',
   ];
   const GROUP_CHECK_ = {};
   for (const k of ['w', 'h', 'width', 'height', 'diameter', 'd', 'r', 'radius']) GROUP_CHECK_[k] = _size;
   for (const k of ['bounciness', 'friction', 'density', 'drag', 'rotationDrag', 'gravityScale']) GROUP_CHECK_[k] = _num;
   GROUP_CHECK_.origin = _originName;
   GROUP_CHECK_.textureFit = _fitName;
+  GROUP_CHECK_.tint = _tintName;
   for (const prop of GROUP_CASCADE_) {
     Object.defineProperty(Group.prototype, prop, {
       configurable: true,
@@ -4943,6 +5022,90 @@
     CTX_.restore();
   }
 
+  // ---- filter() (#165) ------------------------------------------------------
+  // filter(GRAY | INVERT | THRESHOLD | POSTERIZE | BLUR, amount?): changes the pixels already on the
+  // canvas, like p5. Sprites are painted AFTER draw(), so call it in drawTop() to filter the whole
+  // picture (the sprites and everything drawn before it), or at the end of draw() for the shapes
+  // drawn so far. It works on the real pixels whatever the camera is doing. Nothing sticks: call it
+  // every frame. THRESHOLD takes 0 to 1 (default 0.5), POSTERIZE 2 to 255 levels (default 4), BLUR a
+  // radius in pixels (default 3). A pixel filter reads the whole canvas, so use it on purpose.
+  const GRAY = 'gray', INVERT = 'invert', THRESHOLD = 'threshold', POSTERIZE = 'posterize', BLUR = 'blur';
+  function filter(mode, amount) {
+    const m = typeof mode === 'string' ? mode.trim().toLowerCase() : null;
+    if (m !== GRAY && m !== INVERT && m !== THRESHOLD && m !== POSTERIZE && m !== BLUR) {
+      throw new TypeError(`filter(mode, amount): mode must be GRAY, INVERT, THRESHOLD, POSTERIZE or BLUR, like filter(GRAY), not ${_show(mode)}`);
+    }
+    if (!CTX_) throw new Error('filter() must come after new Canvas(w, h)');
+    const num = (name, lo, hi, dflt) => {
+      if (amount === undefined) return dflt;
+      if (typeof amount !== 'number' || !isFinite(amount) || amount < lo || amount > hi) {
+        throw new TypeError(`filter(${name.toUpperCase()}, amount): amount must be a number from ${lo} to ${hi}, like filter(${name.toUpperCase()}, ${dflt}), not ${_show(amount)}`);
+      }
+      return amount;
+    };
+    const level = m === THRESHOLD ? num(m, 0, 1, 0.5) : m === POSTERIZE ? num(m, 2, 255, 4) : m === BLUR ? num(m, 0, 100, 3) : 0;
+    if (m === BLUR && level < 0.5) return;
+    const w = CANVAS_.width, h = CANVAS_.height;
+    // getImageData and putImageData work on the canvas's own pixels, so the camera and any transform are ignored.
+    const img = CTX_.getImageData(0, 0, w, h);
+    const d = img.data;
+    if (m === GRAY) {
+      for (let i = 0; i < d.length; i += 4) {
+        const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+        d[i] = d[i + 1] = d[i + 2] = g;
+      }
+    } else if (m === INVERT) {
+      for (let i = 0; i < d.length; i += 4) { d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2]; }
+    } else if (m === THRESHOLD) {
+      const cut = level * 255;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] >= cut ? 255 : 0;
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+    } else if (m === POSTERIZE) {
+      const n = Math.round(level);
+      const step = (c) => Math.round((Math.floor((c * n) / 256) * 255) / (n - 1));
+      const table = new Uint8Array(256);
+      for (let c = 0; c < 256; c++) table[c] = step(c);
+      for (let i = 0; i < d.length; i += 4) { d[i] = table[d[i]]; d[i + 1] = table[d[i + 1]]; d[i + 2] = table[d[i + 2]]; }
+    } else {
+      _boxBlur(d, w, h, Math.round(level));
+    }
+    CTX_.putImageData(img, 0, 0);
+  }
+  // One box blur (a sliding window, so the cost does not grow with the radius) along the rows and then
+  // down the columns, on premultiplied colour so a see-through edge does not darken, edges repeated.
+  function _boxBlur(d, w, h, r) {
+    const n = w * h;
+    let a = new Float32Array(n * 4), b = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const o = i * 4, al = d[o + 3] / 255;
+      a[o] = d[o] * al; a[o + 1] = d[o + 1] * al; a[o + 2] = d[o + 2] * al; a[o + 3] = d[o + 3];
+    }
+    const win = 2 * r + 1;
+    const pass = (src, dst, count, stride, lines, lineStride) => {
+      for (let line = 0; line < lines; line++) {
+        const base = line * lineStride;
+        for (let c = 0; c < 4; c++) {
+          let sum = 0;
+          for (let i = -r; i <= r; i++) sum += src[base + Math.min(count - 1, Math.max(0, i)) * stride + c];
+          for (let i = 0; i < count; i++) {
+            dst[base + i * stride + c] = sum / win;
+            sum += src[base + Math.min(count - 1, i + r + 1) * stride + c] - src[base + Math.max(0, i - r) * stride + c];
+          }
+        }
+      }
+    };
+    pass(a, b, w, 4, h, w * 4);
+    pass(b, a, h, w * 4, w, 4);
+    for (let i = 0; i < n; i++) {
+      const o = i * 4, al = a[o + 3] / 255;
+      d[o + 3] = Math.round(a[o + 3]);
+      if (al > 0) { d[o] = Math.round(a[o] / al); d[o + 1] = Math.round(a[o + 1] / al); d[o + 2] = Math.round(a[o + 2] / al); }
+      else { d[o] = d[o + 1] = d[o + 2] = 0; }
+    }
+  }
+
   // ---- math & random (2.x, 6.x) ------------------------------------------
 
   // Seedable xorshift32 — NOT a Math.random() wrapper, so randomSeed()
@@ -6229,6 +6392,12 @@
   global.rect = rect;
   global.line = line;
   global.clear = clear;
+  global.filter = filter;
+  global.GRAY = GRAY;
+  global.INVERT = INVERT;
+  global.THRESHOLD = THRESHOLD;
+  global.POSTERIZE = POSTERIZE;
+  global.BLUR = BLUR;
   global.showGrid = showGrid;
   global.showMouse = showMouse;
   global.stroke = stroke;
