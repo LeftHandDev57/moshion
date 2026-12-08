@@ -5,7 +5,9 @@
 // a see-through colour, a circle's corners staying see-through, scale, rotation, math origin (upright), group
 // defaults, clone(), and an untinted sprite drawing exactly as before.
 // Exercises the REAL surface (browser runner). Exit 0 only if every check prints PASS.
-import { launch, serve, runSketch, waitFrames, captureErrors, frameErrors } from './harness.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch, serve, runSketch, waitFrames, captureErrors, frameErrors, ROOT } from './harness.mjs';
 
 const results = [];
 function check(name, pass, detail) {
@@ -22,7 +24,7 @@ async function run(code, frames = 12) {
   await waitFrames(frame, frames);
   await frame.evaluate(() => {
     const ctx = document.querySelector('canvas').getContext('2d');
-    window.__px = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data);
+    window.__px = (x, y) => { try { return Array.from(ctx.getImageData(x, y, 1, 1).data); } catch (e) { return ['tainted']; } };
     return true;
   });
   return { page, frame, errors };
@@ -340,6 +342,61 @@ const BANDS = `
   check('60 tinted sprites under filter(GRAY): each is grey and they differ (the two tints have different brightness)', a[0] === a[1] && a[1] === a[2] && b[0] === b[1] && b[1] === b[2] && a[0] !== b[0], { a, b });
   await done('many tinted sprites with a filter', t);
 }
+
+// ---- J. pictures from FILES (the real sandbox) -------------------------------------------------
+// The runner is a sandboxed iframe with no allow-same-origin, so every picture loaded by URL is cross-origin to it.
+// Such a picture draws fine, but unless it was fetched in CORS mode (and the server allows it) it taints the canvas,
+// and getImageData then throws. The built-in textures and any picture from a server that allows it must stay
+// readable; a picture from a server that does not must still DRAW, and filter() must say why it cannot read it.
+const COIN = readFileSync(join(ROOT, 'textures', 'coin.png'));
+const picture = (cors) => (req, res) => {
+  if (!req.url.startsWith('/pic.png')) return false;
+  res.writeHead(200, { 'content-type': 'image/png', ...(cors ? { 'access-control-allow-origin': '*' } : {}) });
+  res.end(COIN);
+  return true;
+};
+const corsServer = await serve(8266, picture(true));
+const plainServer = await serve(8267, picture(false));
+const GRAY_SKETCH = (setup) => `
+  window.__err = null;
+  function setup() { new Canvas(200, 120); world.gravity.y = 0; ${setup} }
+  function draw() { background('#8ecae6'); }
+  function drawTop() { try { filter(GRAY); } catch (e) { window.__err = e.constructor.name + ': ' + e.message; } }
+`;
+const isGray = (p) => Math.abs(p[0] - p[1]) < 3 && Math.abs(p[1] - p[2]) < 3;
+{
+  const t = await run(GRAY_SKETCH(`const s = new Sprite(100, 60, 80, 80, 'none'); s.texture = 'coin'; window.__s = s;`), 25);
+  const err = await t.frame.evaluate(() => window.__err);
+  check('a built-in texture (a file from the site, seen from the sandbox) can be filtered: no error', err === null, err);
+  const centre = await px(t, 100, 60);
+  check('...and the coin really went grey (not left coloured, not blank)', isGray(centre) && centre[3] === 255 && !near(centre, [142, 202, 230], 6), centre);
+  await done('a built-in texture under filter(GRAY)', t);
+}
+{
+  const t = await run(GRAY_SKETCH(`const s = new Sprite(100, 60, 80, 80, 'none'); s.image = '${corsServer.base}/pic.png'; window.__s = s;`), 25);
+  const err = await t.frame.evaluate(() => window.__err);
+  check('a picture from ANOTHER site that allows it (CORS) can be filtered', err === null && isGray(await px(t, 100, 60)), err);
+  await done('an image from a CORS-friendly site', t);
+}
+{
+  const t = await run(GRAY_SKETCH(`const s = new Sprite(100, 60, 80, 80, 'none'); s.image = '${plainServer.base}/pic.png'; window.__s = s;`), 30);
+  const err = await t.frame.evaluate(() => window.__err);
+  check('a picture from a site that does NOT allow it still draws (the first, anonymous request fails and it is asked again the plain way)',
+    await t.frame.evaluate(() => !window.__s._img._failed && window.__s._img.complete && window.__s._img.naturalWidth > 0), err);
+  check('...filter() then says in plain words why it cannot read the canvas, instead of a raw SecurityError',
+    typeof err === 'string' && /^Error: filter\(\)/.test(err) && /another website/.test(err) && !/SecurityError/.test(err), err);
+  // a page without the filter still shows the picture
+  const t2 = await run(`
+    function setup() { new Canvas(200, 120); world.gravity.y = 0; const s = new Sprite(100, 60, 80, 80, 'none'); s.image = '${plainServer.base}/pic.png'; }
+    function draw() { background('#8ecae6'); }
+  `, 30);
+  const c = await px(t2, 100, 60);
+  check('and with no filter the other-site picture is on screen as before (not the background, not a failed-image block)', !near(c, [142, 202, 230], 6), c);
+  await t2.page.close();
+  await t.page.close();
+}
+corsServer.close();
+plainServer.close();
 
 await browser.close();
 srv.close();

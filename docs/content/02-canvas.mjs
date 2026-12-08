@@ -104,6 +104,8 @@ A filter works on what is already on the canvas, and sprites are drawn after \`d
 
 A filter reads every pixel of the canvas, so it costs more on a big canvas, and BLUR costs the most. Use it on purpose, and try a smaller canvas if the game starts to stutter. A word that is not one of the five, or an amount outside its range, is an error that says what it expected.
 
+One limit: a filter has to read the canvas's pixels, and a browser does not let a page read pixels that include a picture from another website unless that website allows it. The built-in textures, the textures you save in the texture editor and pictures from sites that allow it all work. A picture from a site that does not still shows on screen, but \`filter()\` then stops with an error that says so; take that picture out, or colour it with \`sprite.tint\` instead, which has no such limit.
+
 In the example, press the space bar to move through all five.`,
       code: `let modes = [null, GRAY, INVERT, THRESHOLD, POSTERIZE, BLUR];
 let names = ['none', 'GRAY', 'INVERT', 'THRESHOLD', 'POSTERIZE', 'BLUR'];

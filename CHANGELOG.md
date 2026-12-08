@@ -20,6 +20,13 @@ the latest tag.
   parts. It is a group default, is copied by `clone()`, and a sprite over about
   2000 pixels across is drawn untinted. No other drawing changes.
 
+  Pictures are now fetched in CORS mode first (`loadArt_`): the sketch runs in a
+  sandboxed frame, so a picture loaded by URL used to taint the canvas, and
+  `filter()` (which reads the pixels) threw `SecurityError` on the built-in
+  textures there. A site that does not allow it fails that first request and is
+  asked again the plain way, so such a picture still draws as before; `filter()`
+  then says in plain words why it cannot read the canvas.
+
 - `sprite.textureFit` (#164): how a picture fills its sprite. 'stretch' (the
   default, exactly as before) squeezes it to the sprite's w x h, 'cover' keeps
   its shape and fills the sprite (centred, the overflow cropped) and 'contain'

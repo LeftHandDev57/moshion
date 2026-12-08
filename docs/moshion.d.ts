@@ -1474,6 +1474,8 @@ declare function clear(): void;
  *  so call it in `drawTop()` to filter the whole picture, sprites included; anything
  *  you draw after it is not filtered. Nothing sticks: call it every frame. It reads
  *  the whole canvas, so it is slow on a big one, and BLUR is the slowest.
+ *  A picture from another website that does not allow it can be drawn but not filtered: `filter()`
+ *  then throws an error that says so (`sprite.tint` has no such limit).
  *  A mode that is not one of the five, or an amount out of range, throws. */
 declare function filter(mode: 'gray' | 'invert' | 'threshold' | 'posterize' | 'blur', amount?: number): void;
 /** 'gray', for filter(GRAY). */

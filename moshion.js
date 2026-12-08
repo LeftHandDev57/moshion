@@ -626,7 +626,22 @@
     let img = ART_CACHE_.get(art);
     if (!img) {
       img = new Image();
-      img.addEventListener('error', () => { img._failed = true; });
+      // Asked in CORS mode first. The sketch runs in a sandboxed frame, so every picture loaded by URL is
+      // cross-origin to it, and a picture fetched the plain way TAINTS the canvas: it still draws, but nothing
+      // can read the canvas's pixels back (filter() needs to). Fetched in CORS mode from a site that allows it
+      // (the built-in textures and assets do) it stays readable. A site that does not allow it fails that first
+      // request, so it is asked again the plain way: the picture still draws, as it always did.
+      const retryPlain = !/^(data|blob):/i.test(art);
+      if (retryPlain) img.crossOrigin = 'anonymous';
+      img.addEventListener('error', () => {
+        if (retryPlain && !img._plain) {
+          img._plain = true;
+          img.removeAttribute('crossorigin');
+          img.src = art;
+          return;
+        }
+        img._failed = true;
+      });
       img.src = art;
       ART_CACHE_.set(art, img);
     }
@@ -653,7 +668,14 @@
         return resolve(img);
       }
       img.addEventListener('load', () => resolve(img), { once: true });
-      img.addEventListener('error', () => { _imageLoadWarn(url); resolve(img); }, { once: true });
+      // loadArt_'s own handler (added first, so it runs first) has either started the plain retry (not failed yet:
+      // its load or its error comes next) or marked the picture failed for good.
+      const onError = () => {
+        if (!img._failed) return;
+        _imageLoadWarn(url);
+        resolve(img);
+      };
+      img.addEventListener('error', onError);
     });
     _joinPreload_(url, settled);
     return img;
@@ -5047,7 +5069,15 @@
     if (m === BLUR && level < 0.5) return;
     const w = CANVAS_.width, h = CANVAS_.height;
     // getImageData and putImageData work on the canvas's own pixels, so the camera and any transform are ignored.
-    const img = CTX_.getImageData(0, 0, w, h);
+    let img;
+    try {
+      img = CTX_.getImageData(0, 0, w, h);
+    } catch (e) {
+      // A picture from another website that does not allow it draws, but locks the canvas's pixels.
+      throw new Error("filter() cannot read this canvas because a picture from another website is on it, and that website " +
+        "does not allow it. The built-in textures, the ones you save in the texture editor and pictures from sites that allow it " +
+        "can be filtered; take that picture out, or use sprite.tint instead.");
+    }
     const d = img.data;
     if (m === GRAY) {
       for (let i = 0; i < d.length; i += 4) {
