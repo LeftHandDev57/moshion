@@ -273,6 +273,12 @@ declare class Sprite {
    *  members. A sprite too big for the tint to be worked out (over about 2000 pixels
    *  across) is drawn without it. */
   tint: string | null;
+  /** Applies one filter to this sprite's picture or coloured shape. For example,
+   *  `sprite.filter(GRAY)` takes the colour out and `sprite.filter(THRESHOLD, 0.3)`
+   *  makes it black and white. Call once to set it, again to replace it, or pass
+   *  `null` to clear it. Uses the same modes and amounts as the canvas `filter()`.
+   *  The effect comes after tint and is copied by `clone()`. */
+  filter(mode: FilterMode | null, amount?: number): void;
   /** A picture that repeats at its natural size inside the sprite's shape
    *  (anchored top-left) instead of stretching. For ground, walls and
    *  platforms. An active image or texture takes precedence. Assign null to clear the pattern. */
@@ -1477,7 +1483,8 @@ declare function clear(): void;
  *  A picture from another website that does not allow it can be drawn but not filtered: `filter()`
  *  then throws an error that says so (`sprite.tint` has no such limit).
  *  A mode that is not one of the five, or an amount out of range, throws. */
-declare function filter(mode: 'gray' | 'invert' | 'threshold' | 'posterize' | 'blur', amount?: number): void;
+declare function filter(mode: FilterMode, amount?: number): void;
+type FilterMode = 'gray' | 'invert' | 'threshold' | 'posterize' | 'blur';
 /** 'gray', for filter(GRAY). */
 declare const GRAY: 'gray';
 /** 'invert', for filter(INVERT). */

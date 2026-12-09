@@ -7,6 +7,10 @@ the latest tag.
 
 ## Unreleased
 
+- `sprite.filter(mode, amount?)` applies any of the five canvas filters to one
+  sprite's art after its tint. The filter lasts until replaced or cleared with
+  `sprite.filter(null)`, and `clone()` copies it.
+
 - `filter()` and `sprite.tint` (#165): p5-style filters and a colour for one
   sprite. `filter(GRAY)`, `filter(INVERT)`, `filter(THRESHOLD, 0.5)`,
   `filter(POSTERIZE, 4)` and `filter(BLUR, 3)` change the pixels already on the
