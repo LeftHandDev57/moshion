@@ -219,6 +219,48 @@ function drawTop() {
 }`,
     },
     {
+      id: 'sprite-filter',
+      title: 'filter(): change one sprite',
+      body: `\`sprite.filter(GRAY)\` takes the colour out of one sprite. Set it once, for example in \`setup()\`, and the filter stays on as the sprite moves or its animation plays. Call it again to switch modes, or call \`sprite.filter(null)\` to clear it.
+
+Use \`GRAY\` for grey, \`INVERT\` for opposite colours, \`THRESHOLD\` for black and white, \`POSTERIZE\` for fewer colour levels or \`BLUR\` for a soft edge. The amounts work as they do in the Canvas section: \`sprite.filter(THRESHOLD, 0.3)\` sets the cutoff (0 to 1, default 0.5), \`sprite.filter(POSTERIZE, 3)\` sets the number of levels (2 to 255, default 4), and \`sprite.filter(BLUR, 6)\` softens by that many pixels (0 to 100, default 3).
+
+The filter changes the sprite's picture or coloured shape after tint. Its label stays sharp and its hitbox stays the same. The filter is copied by \`clone()\` and works with built-in and saved textures, images, animations and patterns. If you replace the sprite's own \`draw\` function, that function takes over drawing. For a giant sprite or an image from a website that won't let the browser read its pixels, the sprite is drawn without the filter.
+
+In the example the coin on the left stays gold. Press space to change the filter on the coin on the right.`,
+      code: `const modes = [GRAY, INVERT, THRESHOLD, POSTERIZE, BLUR, null];
+const names = ['Grey', 'Invert', 'Threshold', 'Posterize', 'Blur', 'Original'];
+let choice = 0;
+let coin;
+
+function setup() {
+  new Canvas(360, 200);
+  const original = new Sprite(95, 92, 100, 100, 'none');
+  original.texture = 'coin';
+  coin = new Sprite(265, 92, 100, 100, 'none');
+  coin.texture = 'coin';
+  coin.filter(modes[choice]);
+}
+
+function update() {
+  if (kb.presses('space')) {
+    choice = (choice + 1) % modes.length;
+    coin.filter(modes[choice]);
+  }
+}
+
+function draw() {
+  background('#18304a');
+}
+
+function drawTop() {
+  fill('white');
+  textAlign(CENTER);
+  text('Original', 95, 170);
+  text(names[choice], 265, 170);
+}`,
+    },
+    {
       id: 'texture-catalog',
       title: "Every texture name",
       body: `moSHion ships 126 pixel-art textures. Every name below works the same way: \`sprite.texture = 'coin'\`, \`sprite.texture = 'slime'\`.

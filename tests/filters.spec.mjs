@@ -343,7 +343,64 @@ const BANDS = `
   await done('many tinted sprites with a filter', t);
 }
 
-// ---- J. pictures from FILES (the real sandbox) -------------------------------------------------
+// ---- J. filters on one sprite ---------------------------------------------------------------
+{
+  const t = await run(`
+    function setup() {
+      new Canvas(360, 120);
+      const make = (x, colour) => {
+        const s = new Sprite(x, 60, 40);
+        s.collider = 'none';
+        s.color = colour;
+        return s;
+      };
+      window.__gray = make(30, 'white');
+      window.__gray.tint = 'red';
+      window.__gray.filter(GRAY);
+      const clone = window.__gray.clone();
+      clone.x = 90;
+      make(150, 'red').filter(INVERT);
+      make(210, 'red').filter(THRESHOLD, 0.3);
+      make(270, 'rgb(64, 128, 0)').filter(POSTERIZE, 4);
+      make(330, 'red');
+      window.__bad = [];
+      for (const args of [['sepia'], [BLUR, -1], [POSTERIZE, 256], [THRESHOLD, '0.5']]) {
+        try { window.__gray.filter(...args); } catch (err) { window.__bad.push(err.message); }
+      }
+    }
+    function draw() { background('#123456'); }
+  `);
+  const samples = await Promise.all([30, 90, 150, 210, 270, 330].map((x) => px(t, x, 60)));
+  const expected = [[76, 76, 76], [76, 76, 76], [0, 255, 255], [0, 0, 0], [85, 170, 0], [255, 0, 0]];
+  check('sprite.filter: tint is applied first, clones inherit the filter, and modes affect only their own sprite',
+    samples.every((p, i) => near(p, expected[i])), samples);
+  check('sprite.filter keeps the transparent corners and background', near(await px(t, 14, 44), [18, 52, 86]));
+  const bad = await t.frame.evaluate(() => window.__bad);
+  check('sprite.filter rejects invalid modes and amounts without replacing the last valid effect',
+    bad.length === 4 && bad.every((e) => e.startsWith('sprite.filter(')), bad);
+  await t.frame.evaluate(() => window.__gray.filter(null));
+  await waitFrames(t.frame, 6);
+  check('sprite.filter(null) clears only the selected sprite, leaving its tint and the clone alone',
+    near(await px(t, 30, 60), [255, 0, 0]) && near(await px(t, 90, 60), [76, 76, 76]));
+  await done('sprite filter modes', t);
+}
+{
+  const t = await run(`
+    function setup() {
+      new Canvas(120, 120);
+      const s = new Sprite(60, 60, 40, 40, 'none');
+      s.color = 'white';
+      s.filter(BLUR, 6);
+    }
+    function draw() { background('black'); }
+  `);
+  const edge = await px(t, 38, 60), far = await px(t, 30, 60);
+  check('sprite blur extends into transparent padding without blurring the rest of the canvas',
+    edge[0] > 20 && edge[0] < 235 && near(far, [0, 0, 0]), [edge, far]);
+  await done('sprite blur', t);
+}
+
+// ---- K. pictures from FILES (the real sandbox) -------------------------------------------------
 // The runner is a sandboxed iframe with no allow-same-origin, so every picture loaded by URL is cross-origin to it.
 // Such a picture draws fine, but unless it was fetched in CORS mode (and the server allows it) it taints the canvas,
 // and getImageData then throws. The built-in textures and any picture from a server that allows it must stay
@@ -393,6 +450,38 @@ const isGray = (p) => Math.abs(p[0] - p[1]) < 3 && Math.abs(p[1] - p[2]) < 3;
   const c = await px(t2, 100, 60);
   check('and with no filter the other-site picture is on screen as before (not the background, not a failed-image block)', !near(c, [142, 202, 230], 6), c);
   await t2.page.close();
+  await t.page.close();
+}
+{
+  const t = await run(`
+    window.__warnings = [];
+    console.warn = (message) => window.__warnings.push(message);
+    function setup() {
+      new Canvas(240, 120);
+      const s = new Sprite(60, 60, 80, 80, 'none');
+      s.image = '${plainServer.base}/pic.png';
+      s.tint = 'white';
+      s.filter(GRAY);
+      window.__blocked = s;
+      const coin = new Sprite(180, 60, 80, 80, 'none');
+      coin.texture = 'coin';
+      coin.tint = 'white';
+      coin.filter(GRAY);
+    }
+    function draw() { background('#8ecae6'); }
+  `, 30);
+  const warnings = await t.frame.evaluate(() => window.__warnings.filter((m) => m.startsWith('sprite.filter()')));
+  check('unreadable sprite art still draws and warns once', warnings.length === 1 && (await px(t, 60, 60))[0] === 'tainted', warnings);
+  check('unreadable art does not stop the sketch', (await frameErrors(t.page)).length === 0);
+  await t.frame.evaluate(() => {
+    window.__blocked.visible = false;
+    const canvas = document.querySelector('canvas');
+    canvas.width = canvas.width;
+  });
+  await waitFrames(t.frame, 6);
+  const coin = await px(t, 180, 60);
+  check('the next readable sprite still filters, including when both sprites use tint',
+    isGray(coin) && coin[3] === 255 && !near(coin, [142, 202, 230]), coin);
   await t.page.close();
 }
 corsServer.close();

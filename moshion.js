@@ -977,14 +977,17 @@
     if (!ok) throw new TypeError(`${where} must be a colour in quotes, like sprite.tint = 'lightblue' or 'rgba(0, 0, 255, 0.4)', or null for none, not ${_show(v)}`);
     return v.trim();
   }
-  // Two scratch canvases for tinted sprites, shared by every sprite and only ever grown.
-  const TINT_MAX_ = 2048;
+  // Separate scratch pairs for tint-only drawing and filtering. A tint can draw
+  // a picture whose pixels the browser won't let a filter read.
+  const ART_SCRATCH_MAX_ = 2048;
   const TINT_SCRATCH_ = [null, null];
-  function _tintScratch(i, w, h) {
-    let t = TINT_SCRATCH_[i];
+  const FILTER_SCRATCH_ = [null, null];
+  function _artScratch(pool, i, w, h) {
+    let t = pool[i];
     if (!t) {
       const canvas = document.createElement('canvas');
-      t = TINT_SCRATCH_[i] = { canvas, ctx: canvas.getContext('2d') };
+      const readPixels = pool === FILTER_SCRATCH_ && i === 0;
+      t = pool[i] = { canvas, ctx: canvas.getContext('2d', readPixels ? { willReadFrequently: true } : undefined) };
     }
     if (t.canvas.width < w) t.canvas.width = w;
     if (t.canvas.height < h) t.canvas.height = h;
@@ -992,7 +995,7 @@
     t.ctx.globalAlpha = 1;
     t.ctx.globalCompositeOperation = 'source-over';
     t.ctx.imageSmoothingEnabled = true;
-    t.ctx.clearRect(0, 0, t.canvas.width, t.canvas.height);
+    t.ctx.clearRect(0, 0, w, h);
     return t;
   }
 
@@ -1221,6 +1224,7 @@
       this._origin = 'center'; // which point x and y mean, see `origin`
       this._textureFit = 'stretch'; // how a picture fills the sprite, see `textureFit`
       this._tint = null; // a colour multiplied over the picture, see `tint`
+      this._artFilter = null;
 
       // real p5play Sprite surface (D2: add the knob, keep moSHion's current
       // effective default so no existing sketch changes behavior).
@@ -2062,6 +2066,15 @@
     get tint() { return this._tint; }
     set tint(v) { this._tint = _tintName(v, 'sprite.tint'); }
 
+    // Set one filter for the sprite's art. It lasts until replaced or cleared.
+    filter(mode, amount) {
+      if (mode === null) { this._artFilter = null; return; }
+      const where = 'sprite.filter';
+      const m = _filterMode(mode, where);
+      const level = _filterLevel(m, amount, where);
+      this._artFilter = m === BLUR && level < 0.5 ? null : { mode: m, level };
+    }
+
     // pattern: a picture that REPEATS inside the sprite's shape at its natural
     // size, anchored to the sprite's top-left, instead of stretching like
     // `image` does. For big surfaces (ground, walls, platforms) where a stretched
@@ -2138,6 +2151,7 @@
       c._origin = this._origin;
       c._textureFit = this._textureFit;
       c._tint = this._tint;
+      c._artFilter = this._artFilter;
       // physics: the raw knobs, then one fixture rebuild with all of them
       c._shape = this._shape;
       c._bodyType = this._bodyType;
@@ -2563,43 +2577,64 @@
       return sensor;
     }
 
-    // A tinted sprite: paint it into a scratch canvas, multiply the tint over it there (keeping its
-    // own see-through parts), then draw that onto the game canvas through the sprite's transform.
+    // Paint the sprite into a scratch canvas, apply tint and then the filter,
+    // and draw the result through the sprite's transform.
     // The scratch is drawn at the sprite's scale so a scaled-up picture stays sharp.
-    _paintTinted() {
+    _paintEffects() {
+      let effect = this._artFilter;
       const k = Math.min(4, Math.max(1, Math.abs(this.scale.x), Math.abs(this.scale.y)));
+      let blur = effect?.mode === BLUR ? Math.round(effect.level * k) : 0;
       const pad = Math.ceil((this.strokeWeight || 0) * k) + 2;
-      const sw = Math.ceil(Math.abs(this.w) * k) + pad * 2, sh = Math.ceil(Math.abs(this.h) * k) + pad * 2;
-      // A sprite too big for a scratch (a world-wide floor) is drawn untinted rather than slowing every frame.
-      if (!(sw > 0 && sh > 0) || sw > TINT_MAX_ || sh > TINT_MAX_) { this._paintArt(); return; }
-      const A = _tintScratch(0, sw, sh), B = _tintScratch(1, sw, sh);
-      const main = CTX_;
-      CTX_ = A.ctx;
-      A.ctx.save();
-      try {
-        A.ctx.translate(sw / 2, sh / 2);
-        A.ctx.scale(k, k);
+      const w = Math.ceil(Math.abs(this.w) * k) + pad * 2;
+      const h = Math.ceil(Math.abs(this.h) * k) + pad * 2;
+      // Keep the cost bounded for large surfaces such as a world-wide floor.
+      if (Math.max(w, h) + blur * 2 > ART_SCRATCH_MAX_) { effect = null; blur = 0; }
+      if (!(w > 0 && h > 0) || Math.max(w, h) > ART_SCRATCH_MAX_ || (!this._tint && !effect)) {
         this._paintArt();
-      } finally { A.ctx.restore(); CTX_ = main; }
-      // B: the tint colour, cut to the picture's shape.
-      B.ctx.fillStyle = this._tint;
-      B.ctx.fillRect(0, 0, sw, sh);
-      B.ctx.globalCompositeOperation = 'destination-in';
-      B.ctx.drawImage(A.canvas, 0, 0, sw, sh, 0, 0, sw, sh);
-      B.ctx.globalCompositeOperation = 'source-over';
-      // A: the picture times the tint.
-      A.ctx.globalCompositeOperation = 'multiply';
-      A.ctx.drawImage(B.canvas, 0, 0, sw, sh, 0, 0, sw, sh);
-      A.ctx.globalCompositeOperation = 'source-over';
+        return;
+      }
+      const sw = w + blur * 2, sh = h + blur * 2;
+      const pool = effect ? FILTER_SCRATCH_ : TINT_SCRATCH_;
+      const art = _artScratch(pool, 0, sw, sh);
+      const main = CTX_;
+      CTX_ = art.ctx;
+      CTX_.save();
+      try {
+        CTX_.translate(sw / 2, sh / 2);
+        CTX_.scale(k, k);
+        this._paintArt();
+      } finally { CTX_.restore(); CTX_ = main; }
+      const tint = this._tint ? _artScratch(pool, 1, sw, sh) : null;
+      if (tint) {
+        // Clip the tint to the picture, then multiply it onto the art.
+        tint.ctx.fillStyle = this._tint;
+        tint.ctx.fillRect(0, 0, sw, sh);
+        tint.ctx.globalCompositeOperation = 'destination-in';
+        tint.ctx.drawImage(art.canvas, 0, 0, sw, sh, 0, 0, sw, sh);
+        tint.ctx.globalCompositeOperation = 'source-over';
+        art.ctx.globalCompositeOperation = 'multiply';
+        art.ctx.drawImage(tint.canvas, 0, 0, sw, sh, 0, 0, sw, sh);
+        art.ctx.globalCompositeOperation = 'source-over';
+      }
+      const blocked = effect && !_filterPixels(art.ctx, sw, sh, effect.mode, blur || effect.level);
       const smooth = main.imageSmoothingEnabled;
       if (this._texture && !this._textureSmooth) main.imageSmoothingEnabled = false;
-      main.drawImage(A.canvas, 0, 0, sw, sh, -sw / (2 * k), -sh / (2 * k), sw / k, sh / k);
+      main.drawImage(art.canvas, 0, 0, sw, sh, -sw / (2 * k), -sh / (2 * k), sw / k, sh / k);
       main.imageSmoothingEnabled = smooth;
+      if (blocked) {
+        if (!this._filterReadWarned) {
+          this._filterReadWarned = true;
+          console.warn("sprite.filter() could not read this sprite's picture because its website does not allow it. The sprite was drawn without the filter.");
+        }
+        // Resizing resets the browser's origin-clean flag; clearRect does not.
+        art.canvas.width = art.canvas.width;
+        if (tint) tint.canvas.width = tint.canvas.width;
+      }
     }
 
     // The picture (or plain shape) in the sprite's own frame: the origin is its middle and the
-    // caller has already applied position, rotation and scale. Split out of _draw() so a tinted
-    // sprite can paint it into a scratch canvas first (see _paintTinted).
+    // caller has already applied position, rotation and scale. Effects render
+    // the same art to a scratch canvas first.
     _paintArt() {
       // Art that is still loading draws nothing (no flash of the colored block
       // before the picture pops in); art that FAILED to load falls back to the
@@ -2666,7 +2701,7 @@
       // back here changes nothing for them, and it is what turns a picture, an
       // emoji or a tiling pattern the right way up again.
       if (ORIGIN_ === 'math') CTX_.scale(1, -1);
-      if (this._tint) this._paintTinted(); else this._paintArt();
+      if (this._tint || this._artFilter) this._paintEffects(); else this._paintArt();
       CTX_.restore();
 
       // debug: collider outline, drawn rotated but NOT scaled (matches
@@ -4473,6 +4508,7 @@
     const k = Math.max(Math.abs(s._scale.x), Math.abs(s._scale.y), 1);
     let reach = Math.max(Math.abs(s.w), Math.abs(s.h)) * k + 2;
     if (s.stroke) reach += Math.abs(s.strokeWeight) || 0;
+    if (s._artFilter?.mode === BLUR) reach += (s._artFilter.level + 1) * k;
     if (s.text) {
       const tw = (String(s.text).length + 2) * (Math.abs(s.textSize) || 16) + (Math.abs(s._textStrokeWeight) || 0);
       if (tw > reach) reach = tw;
@@ -5052,31 +5088,43 @@
   // every frame. THRESHOLD takes 0 to 1 (default 0.5), POSTERIZE 2 to 255 levels (default 4), BLUR a
   // radius in pixels (default 3). A pixel filter reads the whole canvas, so use it on purpose.
   const GRAY = 'gray', INVERT = 'invert', THRESHOLD = 'threshold', POSTERIZE = 'posterize', BLUR = 'blur';
-  function filter(mode, amount) {
+  function _filterMode(mode, where) {
     const m = typeof mode === 'string' ? mode.trim().toLowerCase() : null;
     if (m !== GRAY && m !== INVERT && m !== THRESHOLD && m !== POSTERIZE && m !== BLUR) {
-      throw new TypeError(`filter(mode, amount): mode must be GRAY, INVERT, THRESHOLD, POSTERIZE or BLUR, like filter(GRAY), not ${_show(mode)}`);
+      throw new TypeError(`${where}(mode, amount): mode must be GRAY, INVERT, THRESHOLD, POSTERIZE or BLUR, like ${where}(GRAY), not ${_show(mode)}`);
     }
-    if (!CTX_) throw new Error('filter() must come after new Canvas(w, h)');
+    return m;
+  }
+  function _filterLevel(m, amount, where) {
     const num = (name, lo, hi, dflt) => {
       if (amount === undefined) return dflt;
       if (typeof amount !== 'number' || !isFinite(amount) || amount < lo || amount > hi) {
-        throw new TypeError(`filter(${name.toUpperCase()}, amount): amount must be a number from ${lo} to ${hi}, like filter(${name.toUpperCase()}, ${dflt}), not ${_show(amount)}`);
+        const mode = name.toUpperCase();
+        throw new TypeError(`${where}(${mode}, amount): amount must be a number from ${lo} to ${hi}, like ${where}(${mode}, ${dflt}), not ${_show(amount)}`);
       }
       return amount;
     };
-    const level = m === THRESHOLD ? num(m, 0, 1, 0.5) : m === POSTERIZE ? num(m, 2, 255, 4) : m === BLUR ? num(m, 0, 100, 3) : 0;
+    return m === THRESHOLD ? num(m, 0, 1, 0.5) : m === POSTERIZE ? num(m, 2, 255, 4) : m === BLUR ? num(m, 0, 100, 3) : 0;
+  }
+  function filter(mode, amount) {
+    const m = _filterMode(mode, 'filter');
+    if (!CTX_) throw new Error('filter() must come after new Canvas(w, h)');
+    const level = _filterLevel(m, amount, 'filter');
     if (m === BLUR && level < 0.5) return;
-    const w = CANVAS_.width, h = CANVAS_.height;
-    // getImageData and putImageData work on the canvas's own pixels, so the camera and any transform are ignored.
-    let img;
-    try {
-      img = CTX_.getImageData(0, 0, w, h);
-    } catch (e) {
-      // A picture from another website that does not allow it draws, but locks the canvas's pixels.
+    if (!_filterPixels(CTX_, CANVAS_.width, CANVAS_.height, m, level)) {
       throw new Error("filter() cannot read this canvas because a picture from another website is on it, and that website " +
         "does not allow it. The built-in textures, the ones you save in the texture editor and pictures from sites that allow it " +
         "can be filtered; take that picture out, or use sprite.tint instead.");
+    }
+  }
+  // The canvas's own pixels, independent of the camera and any transform.
+  function _filterPixels(ctx, w, h, m, level) {
+    let img;
+    try {
+      img = ctx.getImageData(0, 0, w, h);
+    } catch (e) {
+      if (e.name === 'SecurityError') return false;
+      throw e;
     }
     const d = img.data;
     if (m === GRAY) {
@@ -5101,7 +5149,8 @@
     } else {
       _boxBlur(d, w, h, Math.round(level));
     }
-    CTX_.putImageData(img, 0, 0);
+    ctx.putImageData(img, 0, 0);
+    return true;
   }
   // One box blur (a sliding window, so the cost does not grow with the radius) along the rows and then
   // down the columns, on premultiplied colour so a see-through edge does not darken, edges repeated.

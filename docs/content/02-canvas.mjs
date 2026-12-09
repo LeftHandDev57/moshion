@@ -100,7 +100,7 @@ function draw() {
 
 Three of them take a second number. \`filter(THRESHOLD, 0.3)\` is the level, from 0 to 1: a lower number turns more of the picture white (the default is 0.5). \`filter(POSTERIZE, 3)\` is how many levels each colour is cut to, from 2 to 255 (the default is 4). \`filter(BLUR, 6)\` is how many pixels to soften by (the default is 3).
 
-A filter works on what is already on the canvas, and sprites are drawn after \`draw()\`. So to filter the whole picture, sprites included, call \`filter()\` in \`drawTop()\`, and draw your score or other text AFTER it so the words stay sharp. Nothing sticks: the next frame starts clean, so call it every frame for as long as you want the look. To make a "blue" look, give a sprite a \`tint\` instead (see the Art and animation section).
+A filter works on what is already on the canvas, and sprites are drawn after \`draw()\`. So to filter the whole picture, sprites included, call \`filter()\` in \`drawTop()\`, and draw your score or other text AFTER it so the words stay sharp. Nothing sticks: the next frame starts clean, so call it every frame for as long as you want the look. To change one sprite, use \`sprite.filter(GRAY)\`. For a blue colour, try \`sprite.tint = 'lightblue'\`. Both are in the Art and animation section.
 
 A filter reads every pixel of the canvas, so it costs more on a big canvas, and BLUR costs the most. Use it on purpose, and try a smaller canvas if the game starts to stutter. A word that is not one of the five, or an amount outside its range, is an error that says what it expected.
 
