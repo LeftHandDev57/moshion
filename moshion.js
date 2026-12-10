@@ -2743,15 +2743,23 @@
         CTX_.font = `${this.textSize}px monospace`;
         CTX_.textAlign = 'center';
         CTX_.textBaseline = 'middle';
+        // A '\n' in a label starts a new line, like text() (#186). The block is centred
+        // on the sprite, so one line sits where it always did and two lines straddle the middle.
+        // A label with no '\n' takes exactly the one-line path it always had.
+        const label = String(this.text);
+        const rows = label.indexOf('\n') === -1 ? null : label.split('\n');
+        const lead = this.textSize * 1.25;
         // Stroke BEFORE fill (canvas convention for outlined text — a fill
         // laid down first would be covered by a wide stroke).
         if (this._textStroke) {
           CTX_.strokeStyle = this._textStroke;
           CTX_.lineWidth = this._textStrokeWeight || 1;
-          CTX_.strokeText(String(this.text), 0, 0);
+          if (rows) rows.forEach((r, i) => CTX_.strokeText(r, 0, (i - (rows.length - 1) / 2) * lead));
+          else CTX_.strokeText(label, 0, 0);
         }
         CTX_.fillStyle = this.textColor;
-        CTX_.fillText(String(this.text), 0, 0);
+        if (rows) rows.forEach((r, i) => CTX_.fillText(r, 0, (i - (rows.length - 1) / 2) * lead));
+        else CTX_.fillText(label, 0, 0);
         CTX_.restore();
       }
     }

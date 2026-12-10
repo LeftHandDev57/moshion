@@ -294,6 +294,8 @@ function draw() {
 
 \`sprite.textStroke\` is the colour of an outline around the letters, and \`sprite.textStrokeWeight\` is how thick that outline is in pixels. An outline keeps a label easy to read on a busy colour.
 
+A '\\n' inside a label starts a new line, the same as in \`text()\`, and the lines are centred on the sprite: \`sprite.text = 'Logs: ' + logs + '\\nBranches: ' + branches\`. A number you have not set yet shows as the word undefined, so give every counter a starting value, like \`let logs = 0\`.
+
 This is a different tool from the global \`text()\` function above: \`text()\` is for one-off draws you position yourself (titles, HUDs); \`sprite.text\` is for a label that's tied to a specific sprite.`,
       code: `let enemy;
 
