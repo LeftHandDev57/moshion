@@ -8,7 +8,8 @@ the latest tag.
 ## Unreleased
 
 - `syncTimer(fn, ms, repeat?)` and `asyncTimer(fn, ms, repeat?)`: call a function
-  after a number of milliseconds (once, or every `ms` when `repeat` is `true`).
+  every `ms` milliseconds (`repeat` is `true` unless you pass `false`, which calls
+  it just once).
   Both return the same `{ active, stop() }` handle as `every()`/`after()`.
   `syncTimer` runs in the game loop at the same spot as `every()` (after
   `update()`, before physics) on a clock that only moves while frames run, so it

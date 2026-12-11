@@ -5320,9 +5320,10 @@
   }
 
   // ---- millisecond timers -------------------------------------------------
-  // syncTimer(fn, ms, repeat?) and asyncTimer(fn, ms, repeat?) call fn after
-  // `ms` milliseconds (once, or every `ms` when repeat is true) and return the
-  // same handle as every()/after(): { active, stop() }.
+  // syncTimer(fn, ms, repeat?) and asyncTimer(fn, ms, repeat?) call fn every
+  // `ms` milliseconds (repeat defaults to true, as a timer is for something that
+  // keeps happening; repeat = false calls it once) and return the same handle
+  // as every()/after(): { active, stop() }.
   //   syncTimer  runs inside the game loop, at the same spot as every()/after()
   //              (after update(), before physics), on a GAME clock: it only
   //              moves while frames run, so it pauses with noLoop() and a
@@ -5348,10 +5349,10 @@
       throw new TypeError(`${name}(fn, ms, repeat): repeat must be true or false (got ${String(repeat)})`);
     }
   }
-  function syncTimer(fn, ms, repeat) {
+  function syncTimer(fn, ms, repeat = true) {
     _msArgs('syncTimer', fn, ms, repeat);
     const t = {
-      _due: GAME_MS_ + ms, _every: repeat ? ms : 0, _fn: fn, _on: true, _born: FRAME_,
+      _due: GAME_MS_ + ms, _every: ms, _repeat: repeat, _fn: fn, _on: true, _born: FRAME_,
       get active() { return t._on; },
       stop() { t._on = false; },
     };
@@ -5362,7 +5363,7 @@
     if (!MS_TIMERS_.length) return;
     for (const t of MS_TIMERS_.slice()) { // a timer may start another
       if (!t._on || t._born === FRAME_ || GAME_MS_ < t._due) continue;
-      if (t._every) {
+      if (t._repeat) {
         t._due += t._every;
         if (t._due <= GAME_MS_) t._due = GAME_MS_ + t._every; // far behind: skip, do not burst
       } else t._on = false;
@@ -5370,7 +5371,7 @@
     }
     MS_TIMERS_ = MS_TIMERS_.filter((t) => t._on);
   }
-  function asyncTimer(fn, ms, repeat) {
+  function asyncTimer(fn, ms, repeat = true) {
     _msArgs('asyncTimer', fn, ms, repeat);
     let id = null;
     const t = {
