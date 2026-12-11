@@ -17,7 +17,7 @@
 //   applyForce, attractTo      newtons
 //   every, after, life,        frames
 //   holdThreshold
-//   Sound.fade                 seconds;  millis() milliseconds
+//   Sound.fade                 seconds;  millis(), syncTimer, asyncTimer milliseconds
 //   cos, sin, tan, atan2       radians, or degrees after angleMode(DEGREES)
 
 // ---- vector types --------------------------------------------------------
@@ -1592,6 +1592,18 @@ interface FrameTimer {
 declare function every(frames: number, fn: () => void): FrameTimer;
 /** Calls fn once, `frames` frames from now. Never in the frame that made it. */
 declare function after(frames: number, fn: () => void): FrameTimer;
+
+/** Calls fn after `ms` milliseconds (once), or every `ms` when `repeat` is true.
+ *  Runs inside the game loop, where every() and after() do (after update(),
+ *  before physics), on a clock that only moves while frames run: it pauses with
+ *  noLoop() and a hidden tab. Fires at most once per frame, so it is no finer
+ *  than a frame (about 16 ms), and never in the frame that made it. */
+declare function syncTimer(fn: () => void, ms: number, repeat?: boolean): FrameTimer;
+/** Calls fn after `ms` milliseconds (once), or every `ms` when `repeat` is true,
+ *  on the real clock: the browser's setTimeout / setInterval. It fires between
+ *  frames and keeps going through noLoop(). Use syncTimer when it should stay
+ *  in step with the game. */
+declare function asyncTimer(fn: () => void, ms: number, repeat?: boolean): FrameTimer;
 
 // ---- vector ----------------------------------------------------------------
 
