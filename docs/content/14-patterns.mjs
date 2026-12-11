@@ -274,24 +274,31 @@ function setup() {
   pipes.color = 'limegreen';
   pipes.collider = 'none';
 
-  spawner = every(45, () => {
-    const p = new pipes.Sprite(420, random(40, 260), 30, 80);
-    p.vel.x = -3;
-  });
-
-  after(600, () => {
-    spawner.stop();
-  });
+  spawner = every(45, spawnPipe);
+  after(600, stopSpawning);
 
   // In milliseconds: it repeats, so this adds 1 every 1000 ms
-  syncTimer(() => {
-    seconds++;
-  }, 1000);
+  syncTimer(addSecond, 1000);
 
   // On the real clock, between frames: false as the third value means "just once"
-  asyncTimer(() => {
-    console.log('3 real seconds have passed');
-  }, 3000, false);
+  asyncTimer(sayThreeSeconds, 3000, false);
+}
+
+function spawnPipe() {
+  const p = new pipes.Sprite(420, random(40, 260), 30, 80);
+  p.vel.x = -3;
+}
+
+function stopSpawning() {
+  spawner.stop();
+}
+
+function addSecond() {
+  seconds++;
+}
+
+function sayThreeSeconds() {
+  console.log('3 real seconds have passed');
 }
 
 function update() {

@@ -211,12 +211,14 @@ function setup() {
 
   arrows.passThru(bolts);
 
-  every(30, () => {
-    const a = new arrows.Sprite(40, random(40, 260));
-    a.vel.x = 4;
-    const b = new bolts.Sprite(360, random(40, 260));
-    b.vel.x = -4;
-  });
+  every(30, fireBoth);
+}
+
+function fireBoth() {
+  const a = new arrows.Sprite(40, random(40, 260));
+  a.vel.x = 4;
+  const b = new bolts.Sprite(360, random(40, 260));
+  b.vel.x = -4;
 }
 
 function update() {
