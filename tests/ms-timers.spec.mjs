@@ -29,13 +29,15 @@ async function done(label, { page, errors }) {
 // ---- syncTimer: once, repeat, stop, active, never in the frame that made it -------
 {
   const t = await run(`
-    window.log = { once: [], rep: [], zero: [], stopped: 0 };
+    window.log = { once: [], rep: [], zero: [], dflt: [], explicit: [], stopped: 0 };
     let h, st;
     function setup() {
       new Canvas(200, 200);
-      syncTimer(() => log.once.push(frameCount), 500);
-      syncTimer(() => log.rep.push(frameCount), 200, true);
-      syncTimer(() => log.zero.push(frameCount), 0);
+      syncTimer(() => log.once.push(frameCount), 500, false);
+      syncTimer(() => log.rep.push(frameCount), 200);
+      syncTimer(() => log.zero.push(frameCount), 0, false);
+      syncTimer(() => log.dflt.push(frameCount), 200);
+      syncTimer(() => log.explicit.push(frameCount), 200, true);
       h = syncTimer(() => log.stopped++, 300);
       h.stop();
       window.handle = h;
@@ -51,6 +53,7 @@ async function done(label, { page, errors }) {
   const lastFrame = await t.frame.evaluate(() => frameCount);
   const expected = Math.floor(lastFrame / 12); // 200 ms = 12 frames at 60 a second
   check('syncTimer repeat: fires about every 200 ms (within 1 of frames / 12)', Math.abs(log.rep.length - expected) <= 1, { fires: log.rep.length, expected, lastFrame });
+  check('syncTimer: repeat is the default (no third value = same fires as true)', log.dflt.length > 1 && log.dflt.join() === log.explicit.join() && log.dflt.join() === log.rep.join(), { dflt: log.dflt, explicit: log.explicit });
   check('syncTimer repeat: gaps are 10-14 frames', log.rep.slice(1).every((f, i) => f - log.rep[i] >= 10 && f - log.rep[i] <= 14), log.rep);
   check('syncTimer 0 ms: fires once, after the frame that made it (frame >= 1)', log.zero.length === 1 && log.zero[0] >= 1, log.zero);
   check('syncTimer stop(): a stopped timer never fires', log.stopped === 0, log.stopped);
@@ -65,8 +68,8 @@ async function done(label, { page, errors }) {
     window.log = { sync: 0, async: 0, frames: 0 };
     function setup() {
       new Canvas(200, 200);
-      syncTimer(() => log.sync++, 300);
-      asyncTimer(() => log.async++, 300);
+      syncTimer(() => log.sync++, 300, false);
+      asyncTimer(() => log.async++, 300, false);
     }
     function update() {
       log.frames = frameCount;
@@ -84,11 +87,12 @@ async function done(label, { page, errors }) {
 // ---- asyncTimer: once, repeat, stop ----------------------------------------------
 {
   const t = await run(`
-    window.log = { once: 0, rep: 0, stopped: 0, repStopAt: -1 };
+    window.log = { once: 0, rep: 0, stopped: 0, repStopAt: -1, dflt: 0 };
     let r;
     function setup() {
       new Canvas(200, 200);
-      asyncTimer(() => log.once++, 100);
+      asyncTimer(() => log.once++, 100, false);
+      const d = asyncTimer(() => { if (++log.dflt === 3) d.stop(); }, 60);
       r = asyncTimer(() => { log.rep++; if (log.rep === 3) { r.stop(); log.repStopAt = log.rep; } }, 60, true);
       asyncTimer(() => log.stopped++, 150).stop();
     }
@@ -98,6 +102,7 @@ async function done(label, { page, errors }) {
   const log = await t.frame.evaluate(() => ({ ...window.log, active: r.active }));
   check('asyncTimer once: fires exactly once', log.once === 1, log);
   check('asyncTimer repeat: stop() from inside the callback ends it at 3', log.rep === 3 && log.repStopAt === 3, log);
+  check('asyncTimer: repeat is the default (no third value keeps firing until stopped)', log.dflt === 3, log);
   check('asyncTimer repeat: active is false after stop()', log.active === false, log);
   check('asyncTimer stop(): a stopped timer never fires', log.stopped === 0, log);
   await done('asyncTimer basics', t);
