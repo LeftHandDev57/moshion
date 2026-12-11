@@ -7,6 +7,16 @@ the latest tag.
 
 ## Unreleased
 
+- `syncTimer(fn, ms, repeat?)` and `asyncTimer(fn, ms, repeat?)`: call a function
+  after a number of milliseconds (once, or every `ms` when `repeat` is `true`).
+  Both return the same `{ active, stop() }` handle as `every()`/`after()`.
+  `syncTimer` runs in the game loop at the same spot as `every()` (after
+  `update()`, before physics) on a clock that only moves while frames run, so it
+  pauses with `noLoop()` and a hidden tab; it fires at most once per frame and
+  never in the frame that made it. `asyncTimer` is `setTimeout`/`setInterval` on
+  the real clock and keeps going through `noLoop()`. Plain TypeErrors for a
+  swapped or missing argument.
+
 - `sprite.filter(mode, amount?)` applies any of the five canvas filters to one
   sprite's art after its tint. The filter lasts until replaced or cleared with
   `sprite.filter(null)`, and `clone()` copies it.

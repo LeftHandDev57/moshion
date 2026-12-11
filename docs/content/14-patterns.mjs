@@ -258,9 +258,14 @@ function drawTop() {
 
 They count frames, not seconds, so they stay in step with \`frameCount\`: \`every(60, spawn)\` made in \`setup()\` fires on exactly the frames where \`frameCount\` % 60 === 0 is \`true\`. They pause when the sketch stops with \`noLoop()\`.
 
-Both give back a timer you can keep in a variable and \`stop()\` later: const t = \`every(30, blink)\`; ... \`t.stop()\`; \`timer.active\` tells you whether it is still going (an \`after()\` timer stops being active once it has fired).`,
+Both give back a timer you can keep in a variable and \`stop()\` later: const t = \`every(30, blink)\`; ... \`t.stop()\`; \`timer.active\` tells you whether it is still going (an \`after()\` timer stops being active once it has fired).
+
+To time something in milliseconds instead of frames, use \`syncTimer(fn, ms)\` or \`asyncTimer(fn, ms)\`. Each calls \`fn\` once after \`ms\` milliseconds; add \`true\` as a third value to call it every \`ms\` instead: \`syncTimer(spawn, 750, true)\`. They give back the same timer with \`stop()\` and \`active\`.
+
+\`syncTimer\` stays in step with the game: it runs at the same moment in the frame as \`every()\`, and it pauses when the game does (\`noLoop()\`, or the tab being hidden). It checks once per frame, so it cannot be finer than a frame, about 16 milliseconds. \`asyncTimer\` runs on the real clock, between frames, and keeps going when the game is paused. Pick \`syncTimer\` for things that happen in the game, like spawning an enemy, and \`asyncTimer\` for things that are not part of it.`,
       code: `let pipes;
 let spawner;
+let seconds = 0;
 
 function setup() {
   new Canvas(400, 300);
@@ -277,6 +282,16 @@ function setup() {
   after(600, () => {
     spawner.stop();
   });
+
+  // In milliseconds: true as the third value means "every 1000 ms"
+  syncTimer(() => {
+    seconds++;
+  }, 1000, true);
+
+  // On the real clock, between frames: it still runs if the game is paused
+  asyncTimer(() => {
+    console.log('3 real seconds have passed');
+  }, 3000);
 }
 
 function update() {
@@ -292,6 +307,7 @@ function draw() {
   } else {
     text('stopped', 14, 20);
   }
+  text('seconds: ' + seconds, 14, 40);
 }`,
     },
     {

@@ -5319,6 +5319,78 @@
     TIMERS_ = TIMERS_.filter((t) => t._on);
   }
 
+  // ---- millisecond timers -------------------------------------------------
+  // syncTimer(fn, ms, repeat?) and asyncTimer(fn, ms, repeat?) call fn after
+  // `ms` milliseconds (once, or every `ms` when repeat is true) and return the
+  // same handle as every()/after(): { active, stop() }.
+  //   syncTimer  runs inside the game loop, at the same spot as every()/after()
+  //              (after update(), before physics), on a GAME clock: it only
+  //              moves while frames run, so it pauses with noLoop() and a
+  //              hidden tab, and a slow frame counts for at most 50 ms (the
+  //              physics step's own cap). It fires at most once per frame, so
+  //              it cannot be finer than a frame (~16 ms), and never in the
+  //              frame that made it.
+  //   asyncTimer is the browser's setTimeout/setInterval on the REAL clock:
+  //              it fires between frames, keeps going through noLoop(), and a
+  //              hidden tab slows it. A function that throws reports the
+  //              student's own line, as any callback does.
+  let GAME_MS_ = 0;      // advanced in loop() by the capped step, so it follows the frames
+  let MS_TIMERS_ = [];
+  function _msArgs(name, fn, ms, repeat) {
+    if (typeof fn === 'number' && typeof ms === 'function') {
+      throw new TypeError(`${name}(fn, ms): the function comes first, then the milliseconds`);
+    }
+    if (typeof fn !== 'function') throw new TypeError(`${name}(fn, ms): fn must be a function`);
+    if (typeof ms !== 'number' || !(ms >= 0)) {
+      throw new TypeError(`${name}(fn, ms): ms must be a number, 0 or more (got ${String(ms)})`);
+    }
+    if (repeat !== undefined && typeof repeat !== 'boolean') {
+      throw new TypeError(`${name}(fn, ms, repeat): repeat must be true or false (got ${String(repeat)})`);
+    }
+  }
+  function syncTimer(fn, ms, repeat) {
+    _msArgs('syncTimer', fn, ms, repeat);
+    const t = {
+      _due: GAME_MS_ + ms, _every: repeat ? ms : 0, _fn: fn, _on: true, _born: FRAME_,
+      get active() { return t._on; },
+      stop() { t._on = false; },
+    };
+    MS_TIMERS_.push(t);
+    return t;
+  }
+  function _runMsTimers() {
+    if (!MS_TIMERS_.length) return;
+    for (const t of MS_TIMERS_.slice()) { // a timer may start another
+      if (!t._on || t._born === FRAME_ || GAME_MS_ < t._due) continue;
+      if (t._every) {
+        t._due += t._every;
+        if (t._due <= GAME_MS_) t._due = GAME_MS_ + t._every; // far behind: skip, do not burst
+      } else t._on = false;
+      t._fn();
+    }
+    MS_TIMERS_ = MS_TIMERS_.filter((t) => t._on);
+  }
+  function asyncTimer(fn, ms, repeat) {
+    _msArgs('asyncTimer', fn, ms, repeat);
+    let id = null;
+    const t = {
+      _on: true,
+      get active() { return t._on; },
+      stop() {
+        if (!t._on) return;
+        t._on = false;
+        if (repeat) clearInterval(id); else clearTimeout(id);
+      },
+    };
+    const run = () => {
+      if (!t._on) return;
+      if (!repeat) t._on = false;
+      fn();
+    };
+    id = repeat ? setInterval(run, ms) : setTimeout(run, ms);
+    return t;
+  }
+
   // p5's nf(num, left, right) — zero-pad the integer part to `left` digits,
   // fix the decimal part to `right` digits. Not in the brief's table; found
   // missing only once random/etc. unblocked 6.6.20's later `js live` blocks.
@@ -6291,6 +6363,7 @@
       if (dt > 0) FPS_ = 1 / dt; // frameRate() reads this — matches real q5's 1000/deltaTime
 
       FRAME_++;
+      GAME_MS_ += step * 1000; // syncTimer's clock: moves only while frames run
       _spriteMouseFrameStart(); // sprite.mouse: who a press that just began belongs to
 
       // text() under textLayer(n) is queued from here until render(): in
@@ -6312,6 +6385,7 @@
           if (typeof s.update === 'function') s.update();
         }
         _runTimers(); // every()/after(): after update, before physics
+        _runMsTimers(); // syncTimer(): the same spot, on the millisecond clock
         if (TWEENING_.size) _stepTweens(); // sprite.tween(): placed here, so physics sees where it is
         _settleJumps(); // jump counts see this frame's landings before the next jump
         // world.autoStep (World, SPEC-surface #5): false means the sketch
@@ -6403,6 +6477,8 @@
   global.Walls = Walls;
   global.every = every;
   global.after = after;
+  global.syncTimer = syncTimer;
+  global.asyncTimer = asyncTimer;
   global.HingeJoint = HingeJoint;
   global.DistanceJoint = DistanceJoint;
   global.SliderJoint = SliderJoint;
