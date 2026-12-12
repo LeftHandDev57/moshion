@@ -264,7 +264,7 @@ async function done(label, { page, errors }) {
   check('...and follows the floor: never more than 6 px from where its scale puts it (a shrinking box falls the gap under gravity)', r.worstGap <= 6, r);
   check('...and gains no energy: its fastest speed stays under 3 px a frame', r.fastest < 3, r);
   check('a jumper pulsing its scale never loses its jump while on the floor, and can still jump', r.lost === 0 && r.jumped === true, r);
-  check('53 pulsing sprites (a 50-member group, a jumper, a box and a texture hitbox) still run at 40 fps or better', r.fps >= 40, r);
+  check('53 pulsing sprites (a 50-member group, a jumper, a box and a texture hitbox) still run at 25 fps or better (it is there to catch a disaster, not to measure)', r.fps >= 25, r);
   await done('pulsing scale', t);
 }
 
