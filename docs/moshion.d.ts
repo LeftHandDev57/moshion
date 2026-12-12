@@ -164,7 +164,7 @@ declare class Sprite {
   layer: number;
   /** False hides the sprite; it still moves and collides. */
   visible: boolean;
-  /** How big the art is drawn: `scale.x` across, `scale.y` up and down (1 = normal). A negative value mirrors it: `scale.x = -1` flips it left to right. The collider keeps its size. */
+  /** How big the art is drawn: `scale.x` across, `scale.y` up and down (1 = normal). A negative value mirrors it: `scale.x = -1` flips it left to right. The collider (and a texture's hitbox) is scaled with it: `scale = 3` on a 40 x 40 sprite is hit like 120 x 120, while `.w` and `.h` still read 40. A mirror keeps the collider's size. */
   scale: Vec2;
   /** Outline colour, or null for no outline. */
   stroke: string | null;
@@ -362,10 +362,9 @@ declare class Sprite {
   /** The angle in degrees from this sprite to a point or another sprite (0 is right). */
   angleTo(x: number, y: number): number;
   angleTo(target: { x: number; y: number }): number;
-  // Multiplies the current .scale rather than replacing it. Art only — the
-  // collider keeps the size set by .w/.h. (p5play's .scale also resizes the
-  // collider; moSHion's is deliberately visual.)
-  /** Multiplies the art's current scale; the collider keeps its size. */
+  // Multiplies the current .scale rather than replacing it. The collider
+  // follows .scale (shCode #189), as p5play's does.
+  /** Multiplies the current scale; the art and the collider both grow. */
   scaleBy(x: number, y?: number): void;
   /** Steps this fraction (default 0.1) of the remaining distance to the
    *  target every call — call once per update() frame for a smooth approach. */

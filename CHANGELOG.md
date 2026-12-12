@@ -7,6 +7,16 @@ the latest tag.
 
 ## Unreleased
 
+- **`sprite.scale` now scales the collider too** (shCode #189), as p5play's does.
+  `sprite.scale = 3` on a 40 x 40 sprite is drawn AND hit like 120 x 120, in the
+  physics, `overlaps()`, the mouse tests, a texture's hitbox and the `debug`
+  outline; `.w` and `.h` still read 40. A negative scale only mirrors (the
+  collider keeps its size), a circle takes the larger axis, and a scale of 0 (a hidden
+  sprite) shrinks the collider to the same 0.01 the setter clamps to. `clone()`, group scales, `scaleBy()` and the
+  `'scale'` tween follow; a corner `origin` stays put while the scale changes.
+  **Behaviour change:** a sketch that used scale as a pure visual effect
+  (a pulsing sprite, a squash) now has a collider that pulses with it.
+
 - `syncTimer(fn, ms, repeat?)` and `asyncTimer(fn, ms, repeat?)`: call a function
   every `ms` milliseconds (`repeat` is `true` unless you pass `false`, which calls
   it just once).

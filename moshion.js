@@ -1207,7 +1207,13 @@
       this.color = 'deeppink';
       this.layer = 0;
       this.visible = true;
-      this._scale = { x: 1, y: 1 };
+      // .scale.x / .scale.y write through to the collider (shCode #189), so the
+      // `s.scale.x = -1` form and the `s.scale = 2` form both reach it.
+      this._sx = 1; this._sy = 1;
+      this._scale = Object.defineProperties({}, {
+        x: { enumerable: true, get: () => this._sx, set: (v) => { this._sx = v; this._scaleCollider(); } },
+        y: { enumerable: true, get: () => this._sy, set: (v) => { this._sy = v; this._scaleCollider(); } },
+      });
       // true pins this sprite to the screen instead of the world — it ignores
       // the camera and draws after everything else. For HUDs. See render().
       this.screenSpace = false;
@@ -1303,8 +1309,14 @@
       const okSize = (v) => typeof v === 'number' && Number.isFinite(v) && v !== 0;
       if (okSize(this._w)) this._physW = Math.abs(this._w);
       if (okSize(this._h)) this._physH = Math.abs(this._h);
-      const pw = this._physW || 1, ph = this._physH || 1;
-      const r = pw / 2 / PXM;
+      // The collider follows .scale (shCode #189): a sprite drawn 3 times bigger
+      // is hit 3 times bigger. A negative scale only mirrors the art, so the
+      // collider uses its size. A circle has one radius, so it takes the larger
+      // axis; a box takes each axis for itself.
+      const [kx, ky] = this._colK();
+      this._colScale = kx + ',' + ky;
+      const pw = (this._physW || 1) * kx, ph = (this._physH || 1) * ky;
+      const r = (this._physW || 1) * Math.max(kx, ky) / 2 / PXM;
       const hw = pw / 2 / PXM;
       const hh = ph / 2 / PXM;
       const shape = this._shape === 'circle' ? pl.Circle(r) : pl.Box(hw, hh);
@@ -1419,10 +1431,12 @@
     // The body's own centre, in pixels: what the engine means by "where the sprite is".
     _centre() { const p = this._body.getPosition(); return { x: p.x * PXM, y: p.y * PXM }; }
     // From the centre to the origin point, in pixels, turned with the sprite.
-    _originOffset() {
+    // `k` is the scale the offset is for; only a scale change in progress passes it.
+    _originOffset(k) {
       const f = ORIGIN_VEC_[this._origin];
-      const lx = f[0] * (this._physW || 0) / 2;
-      const ly = f[1] * (this._physH || 0) / 2 * (ORIGIN_ === 'math' ? -1 : 1);
+      const [kx, ky] = k || this._colK();
+      const lx = f[0] * (this._physW || 0) * kx / 2;
+      const ly = f[1] * (this._physH || 0) * ky / 2 * (ORIGIN_ === 'math' ? -1 : 1);
       const a = this._body.getAngle();
       if (a === 0) return [lx, ly];
       const c = Math.cos(a), s = Math.sin(a);
@@ -1736,21 +1750,39 @@
     get scale() { return this._scale; }
     set scale(v) {
       const nz = (n, fallback) => (typeof n === 'number' ? (n || 0.01) : fallback);
-      if (typeof v === 'number') { this._scale.x = this._scale.y = v || 0.01; }
+      if (typeof v === 'number') { this._sx = this._sy = v || 0.01; }
       else if (v) {
         // `[2, 3]` as well as `{x: 2, y: 3}` — the reference API's typings advertise the
         // array form (the reference typings, `set scale(val: number | [] | {x,y})`) and
         // its setter reads val[0]/val[1]. Without this branch the assignment
         // is a silent no-op: no error, no change, nothing to debug.
-        this._scale.x = nz(v.x ?? v[0], this._scale.x);
-        this._scale.y = nz(v.y ?? v[1], this._scale.y);
+        this._sx = nz(v.x ?? v[0], this._sx);
+        this._sy = nz(v.y ?? v[1], this._sy);
       }
+      this._scaleCollider();
+    }
+
+    // The collider is as big as the art is drawn (.scale), so a new scale
+    // rebuilds it, keeping the origin point still as a w/h change does. Nothing
+    // is rebuilt when the sizes did not change (a mirror, or the same scale
+    // again), and a tween only rebuilds as the scale really moves.
+    _scaleCollider() {
+      if (!this._fixture || this._dead) return;
+      if (this._colScale === this._colK().join(',')) return;
+      // The origin point is read with the scale the collider HAD, then put back
+      // after the rebuild, so it does not move when the size changes.
+      let keep = null;
+      if (this._origin !== 'center') {
+        const p = this._body.getPosition(), o = this._originOffset(this._colScale.split(',').map(Number));
+        keep = { x: p.x * PXM + o[0], y: p.y * PXM + o[1] };
+      }
+      this._buildFixture();
+      this._originRestore(keep);
     }
 
     // scaleBy multiplies the current scale instead of replacing it, so
     // `s.scaleBy(2)` doubles whatever the sprite is already at. One argument
-    // scales both axes. Note this changes the ART only — .scale does not
-    // resize the collider, which is why growing a hitbox still means .w/.h.
+    // scales both axes. The collider grows with it, as .scale does.
     scaleBy(x, y) {
       if (y === undefined) y = x;
       // Routed through the setter so scaleBy(0) gets the same zero-clamp as
@@ -2173,7 +2205,7 @@
         'textSize', '_textStroke', '_textStrokeWeight', 'screenSpace', 'debug', 'autoDraw', 'autoUpdate']) {
         c[k] = this[k];
       }
-      c._scale = { x: this._scale.x, y: this._scale.y };
+      c.scale = { x: this._scale.x, y: this._scale.y };
       if (!this._body.isActive()) c.physicsEnabled = false;
       // art: pictures are shared (they never change); animations are copied
       // so the clone keeps its own frame instead of flipping in step
@@ -2254,9 +2286,23 @@
       this._body.applyForceToCenter(pl.Vec2(_num(fx, 'sprite.applyForce(fx, fy): fx', 'sprite.applyForce(5, 0)'), _num(fy, 'sprite.applyForce(fx, fy): fy', 'sprite.applyForce(5, 0)')), true);
     }
 
+    // The size the collider really has: w and h times the scale (shCode #189).
+    // A circle is as wide as its larger axis.
+    // A zero scale reads as the same 0.01 the setter turns it into (the sprite
+    // is "gone", and so is what it can hit), whether it was set as `scale = 0` or
+    // written straight onto an axis. NaN or a non-number leaves the collider as it was.
+    _colK() {
+      const k = (n) => (typeof n !== 'number' || !Number.isFinite(n) ? 1 : n === 0 ? 0.01 : Math.abs(n));
+      return [k(this._sx), k(this._sy)];
+    }
+    _colSize() {
+      const [kx, ky] = this._colK();
+      if (this._shape === 'circle') { const d = this.w * Math.max(kx, ky); return { w: d, h: d }; }
+      return { w: this.w * kx, h: this.h * ky };
+    }
+
     _bounds() {
-      const w = this._shape === 'circle' ? this.w : this.w;
-      const h = this._shape === 'circle' ? this.w : this.h;
+      const { w, h } = this._colSize();
       const c = this._centre();
       return { l: c.x - w / 2, r: c.x + w / 2, t: c.y - h / 2, b: c.y + h / 2 };
     }
@@ -2317,7 +2363,7 @@
       if (this._shape === 'circle' && other._shape === 'circle') {
         const a = this._centre(), b = other._centre();
         const dx = a.x - b.x, dy = a.y - b.y;
-        const rr = this.w / 2 + other.w / 2;
+        const rr = this._colSize().w / 2 + other._colSize().w / 2;
         return dx * dx + dy * dy <= rr * rr;
       }
       const a = this._bounds(), b = other._bounds();
@@ -2704,9 +2750,11 @@
       if (this._tint || this._artFilter) this._paintEffects(); else this._paintArt();
       CTX_.restore();
 
-      // debug: collider outline, drawn rotated but NOT scaled (matches
-      // real p5play — it's showing the physics shape, not the art).
+      // debug: collider outline, drawn rotated. It is not drawn through the art's
+      // scale: the collider is already that size (see _buildFixture), and a
+      // mirror must not flip it.
       if (this.debug) {
+        const [kx, ky] = this._colK();
         CTX_.save();
         CTX_.globalAlpha = this.opacity;
         CTX_.translate(mid.x, mid.y);
@@ -2717,13 +2765,13 @@
         if (this._hitbox) {
           const ySign = ORIGIN_ === 'math' ? -1 : 1;
           for (const { left, right, top, bottom } of this._hitbox) {
-            CTX_.rect(left * this._physW, top * this._physH * ySign,
-              (right - left) * this._physW, (bottom - top) * this._physH * ySign);
+            CTX_.rect(left * this._physW * kx, top * this._physH * ky * ySign,
+              (right - left) * this._physW * kx, (bottom - top) * this._physH * ky * ySign);
           }
         } else if (this.shape === 'circle') {
-          CTX_.arc(0, 0, this.w / 2, 0, Math.PI * 2);
+          CTX_.arc(0, 0, this.w * Math.max(kx, ky) / 2, 0, Math.PI * 2);
         } else {
-          CTX_.rect(-this.w / 2, -this.h / 2, this.w, this.h);
+          CTX_.rect(-this.w * kx / 2, -this.h * ky / 2, this.w * kx, this.h * ky);
         }
         CTX_.stroke();
         CTX_.restore();
@@ -3683,7 +3731,7 @@
   // was written out three times, and getSpriteAt's copy lacked the HUD case).
   function _spriteNear(s, x, y, radius) {
     if (s.screenSpace) { const o = _frameOrigin(); x -= o.x; y -= o.y; }
-    if (s.shape === 'circle') { const m = s._centre(); return Math.hypot(x - m.x, y - m.y) <= s.w / 2 + radius; }
+    if (s.shape === 'circle') { const m = s._centre(); return Math.hypot(x - m.x, y - m.y) <= s._colSize().w / 2 + radius; }
     const b = s._bounds();
     const nx = Math.max(b.l, Math.min(x, b.r));
     const ny = Math.max(b.t, Math.min(y, b.b));
@@ -4382,7 +4430,8 @@
       if (hasTextureHitbox) {
         // The shape query for a texture hitbox uses rotated physics shapes.
         // Enclose the full rotated frame, including Planck's polygon skin.
-        const w = s._physW || 1, h = s._physH || 1;
+        const [kx, ky] = s._colK();
+        const w = (s._physW || 1) * kx, h = (s._physH || 1) * ky;
         const angle = s._body.getAngle();
         const sin = Math.abs(Math.sin(angle)), cos = Math.abs(Math.cos(angle));
         const hw = Math.max(w, w * cos + h * sin) / 2 + 1;
