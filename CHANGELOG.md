@@ -7,6 +7,11 @@ the latest tag.
 
 ## Unreleased
 
+- **A texture's hitbox may be up to 128 x 128** (shCode #191; it was 64 x 64), in `saveTexture(name, url, { hitbox })`.
+  What a hitbox costs is its number of rectangles, not its size: a 128 x 128 mask that merges into a few hundred
+  rectangles runs at a full 60 fps, one that is pure noise (thousands) does not, so keep a mask to bigger solid areas
+  (the shCode texture editor refuses to save one over 300 rectangles and offers Simplify).
+
 - `syncTimer(fn, ms, repeat?)` and `asyncTimer(fn, ms, repeat?)`: call a function
   every `ms` milliseconds (`repeat` is `true` unless you pass `false`, which calls
   it just once).

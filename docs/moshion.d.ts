@@ -1428,7 +1428,7 @@ declare function hasTexture(name: string): boolean;
  *
  * Two more options. `hitbox: { w, h, mask }` saves a collision shape for the
  * picture: `mask` is a string of `w * h` characters, row by row, `'1'` where
- * the picture is solid and `'0'` where it is empty (up to 64 by 64); a sprite
+ * the picture is solid and `'0'` where it is empty (up to 128 by 128); a sprite
  * with that texture collides like it at once. `smooth: true` keeps the picture
  * soft when it is scaled up, for art that is drawn with curves, instead of the
  * hard-edged squares pixel art gets.

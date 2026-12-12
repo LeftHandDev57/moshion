@@ -510,7 +510,7 @@ function drawTop() {
       title: "Collide like the picture: texture hitboxes",
       body: `A sprite collides as a plain rectangle or circle, even when its picture is an L or has a hole in it. Give its texture a hitbox and the sprite collides like the picture instead. You do not call anything: the hitbox is used as soon as the sprite gets that texture.
 
-\`saveTexture(name, dataUrl, { hitbox: { w, h, mask } })\` saves a hitbox with the picture (the texture editor's Edit hitbox does this for you). The mask is a string of w * h characters, row by row: '1' where the picture is solid and '0' where it is empty, up to 64 by 64. The hitbox stretches to the sprite's width and height, turns with its rotation, and stays the same while the texture animates.
+\`saveTexture(name, dataUrl, { hitbox: { w, h, mask } })\` saves a hitbox with the picture (the texture editor's Edit hitbox does this for you). The mask is a string of w * h characters, row by row: '1' where the picture is solid and '0' where it is empty, up to 128 by 128. The hitbox stretches to the sprite's width and height, turns with its rotation, and stays the same while the texture animates.
 
 The hitbox follows the texture. Change \`sprite.texture\` to another texture with a hitbox and the sprite uses that one. Change it to a texture without a hitbox, or to \`null\`, and the sprite is a plain rectangle or circle again. A group's texture (\`walls.texture = 'brick'\`) and a \`clone()\` bring the hitbox too.
 
