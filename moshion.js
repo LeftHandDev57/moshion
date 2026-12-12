@@ -1778,6 +1778,11 @@
       }
       this._buildFixture();
       this._originRestore(keep);
+      // The foot sensor (jump() / onGround) is placed from the collider's size, so it moves with it. The new sensor has
+      // no contacts until the next physics step: `born` makes _standing() ask the sprite's own contacts that frame, so a
+      // sprite that pulses its scale never loses a jump to the swap.
+      const st = this._jumping;
+      if (st && st.feet) { st.feet.remove(); this._makeFeet(st); st.born = FRAME_; }
     }
 
     // scaleBy multiplies the current scale instead of replacing it, so
@@ -2522,11 +2527,18 @@
       const st = { max: 1, power: 1, used: 0, fresh: false, down, feet: null, ground: null, born: FRAME_ };
       this._jumping = st;
       if (this._dead) return st;
-      const w = Math.abs(this.w) || 1;
-      const h = Math.abs(this.h) || 1;
-      st.feet = this.addSensor(0, down * (h / 2 + 2), Math.max(2, w - Math.max(4, w * 0.2)), 4);
+      this._makeFeet(st);
       JUMPERS_.push(this);
       return st;
+    }
+    // The thin foot sensor just under the collider. It is made from the collider's size, which follows .scale (shCode
+    // #189): a scale-3 player is 120 px tall, so a sensor at 22 px below its middle would sit inside its own body and
+    // onGround would never be true.
+    _makeFeet(st) {
+      const size = this._colSize();
+      const w = Math.abs(size.w) || 1;
+      const h = Math.abs(size.h) || 1;
+      st.feet = this.addSensor(0, st.down * (h / 2 + 2), Math.max(2, w - Math.max(4, w * 0.2)), 4);
     }
     _standing(st) {
       if (this._dead || !st.feet) return false;
@@ -2606,7 +2618,7 @@
     // sensor on a static or kinematic sprite sees only dynamic ones. Like
     // colliding(), the answer is from this frame's physics step. world.rayCast
     // reports a sensor's box as part of its sprite.
-    addSensor(offsetX = 0, offsetY = 0, w = this.w, h = this.h) {
+    addSensor(offsetX = 0, offsetY = 0, w = this._colSize().w, h = this._colSize().h) {
       for (const [k, v] of [['offsetX', offsetX], ['offsetY', offsetY], ['w', w], ['h', h]]) {
         if (typeof v !== 'number' || !Number.isFinite(v)) {
           throw new TypeError(`sprite.addSensor(offsetX, offsetY, w, h): ${k} must be a number`);
