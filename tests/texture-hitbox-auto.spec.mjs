@@ -267,6 +267,32 @@ async function done(label, { page, errors }) {
   await done('physics through a switch', t);
 }
 
+// ---- the size limit: 128 x 128 works (shCode #191), 129 does not ---------------------
+{
+  const t = await run(`
+    function setup() {
+      new Canvas(600, 400);
+      world.gravity.y = 0;
+      const solidLeft = (n) => Array.from({ length: n * n }, (_, i) => (i % n < n / 2 ? '1' : '0')).join('');
+      saveTexture('big128', '${URL2}', { hitbox: { w: 128, h: 128, mask: solidLeft(128) } });
+      saveTexture('big129', '${URL2}', { hitbox: { w: 129, h: 129, mask: '1'.repeat(129 * 129) } });
+      big = new Sprite(200, 200, 180, 180, 'static'); big.texture = 'big128';
+      tooBig = new Sprite(500, 200, 180, 180, 'static'); tooBig.texture = 'big129';
+    }
+    function draw() { background('#222'); }
+  `, 10);
+  const r = await t.frame.evaluate(() => {
+    const probe = (wall, dx) => { const p = new Sprite(wall.x + dx, wall.y, 6, 'none'); const o = wall.overlaps(p); p.remove(); return o; };
+    return {
+      solidHalf: probe(big, -45), emptyHalf: probe(big, 45), hasBoxes: !!big._hitbox,
+      tooBigBoxes: !!tooBig._hitbox, tooBigFallsBack: probe(tooBig, 45),
+    };
+  });
+  check('a 128 x 128 hitbox is used: the solid left half is hit, the empty right half is not', r.hasBoxes && r.solidHalf === true && r.emptyHalf === false, r);
+  check('a 129 x 129 hitbox is refused: the sprite stays a plain box', r.tooBigBoxes === false && r.tooBigFallsBack === true, r);
+  await done('size limit', t);
+}
+
 await browser.close();
 srv.close();
 

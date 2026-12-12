@@ -1135,7 +1135,7 @@
     const hitbox = meta?.hitbox;
     if (!hitbox) return null;
     const { w, h, mask } = hitbox;
-    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 64 || h > 64 ||
+    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 128 || h > 128 ||
         typeof mask !== 'string' || mask.length !== w * h || /[^01]/.test(mask)) return null;
     const boxes = [];
     let previous = new Map();
