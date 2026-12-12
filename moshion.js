@@ -1121,12 +1121,14 @@
     const raw = _storedItem(TEXMETA_PREFIX_ + name);
     if (raw === null || raw === undefined || !_savedTextureSrc(name)) return null;
     if (HITBOX_CACHE_.has(raw)) return HITBOX_CACHE_.get(raw);
-    const boxes = _parseHitbox(raw);
+    const boxes = _parseHitbox(raw, (n, most) => _warnOnce('hitbox:' + name,
+      `The hitbox of the texture '${name}' is made of ${n} rectangles and a sprite uses at most ${most}, so it is a plain box instead. ` +
+      `Paint bigger solid areas (the texture editor's Simplify does that) and save it again.`));
     if (HITBOX_CACHE_.size >= 256) HITBOX_CACHE_.clear();
     HITBOX_CACHE_.set(raw, boxes);
     return boxes;
   }
-  function _parseHitbox(raw) {
+  function _parseHitbox(raw, tooMany) {
     let meta;
     try { meta = JSON.parse(raw); } catch { return null; }
     if (typeof meta === 'string') {
@@ -1135,7 +1137,7 @@
     const hitbox = meta?.hitbox;
     if (!hitbox) return null;
     const { w, h, mask } = hitbox;
-    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 64 || h > 64 ||
+    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 128 || h > 128 ||
         typeof mask !== 'string' || mask.length !== w * h || /[^01]/.test(mask)) return null;
     const boxes = [];
     let previous = new Map();
@@ -1157,11 +1159,53 @@
       previous = row;
     }
     if (!boxes.length) return null;
+    // A hitbox is one physics shape per rectangle, and a 64 x 64 mask can never make more than 2048 of them (a checkerboard),
+    // so that is as many as were ever possible. A 128 x 128 mask could make 8192, so past 2048 it is refused rather than
+    // letting a picture shared in a class slow every game that uses it (shCode #191).
+    const MOST = 2048;
+    if (boxes.length > MOST) { if (tooMany) tooMany(boxes.length, MOST); return null; }
     for (const box of boxes) Object.freeze(box);
     return Object.freeze(boxes);
   }
 
   const WARNED_ANIS_ = new Set();
+  // Do any of the shapes in `a` touch any in `b`? `exact(af, bf)` is the real test. It costs far more than comparing
+  // two boxes, and a sprite with a texture hitbox has hundreds of shapes, so (a) the shapes' own boxes (planck keeps
+  // them, `getAABB`) are compared first, (b) the shapes that are not even inside the OTHER sprite's overall box are never
+  // looked at again, and (c) only the shapes left are tested against each other. The answer is the same as testing every
+  // pair: a shape cannot touch another whose box it does not touch. Every pair of sprites whose boxes overlap is tested
+  // once a frame (_updateOverlaps), and a hitbox map's box covers the whole world, so before this a six-wall scene with
+  // 230 shapes each ran at 2 fps with nothing moving.
+  function _shapesOverlap(a, b, exact) {
+    const box = (f) => (f.m_proxyCount > 0 ? f.m_proxies[0].aabb : null);
+    const ab = a.map(box), bb = b.map(box);
+    if (ab.includes(null) || bb.includes(null)) {
+      return a.some((af) => b.some((bf) => exact(af, bf))); // a shape with no box (its body is switched off): test it the long way
+    }
+    const union = (boxes) => {
+      let l = Infinity, t = Infinity, r = -Infinity, u = -Infinity;
+      for (const { lowerBound: lo, upperBound: hi } of boxes) {
+        if (lo.x < l) l = lo.x; if (lo.y < t) t = lo.y; if (hi.x > r) r = hi.x; if (hi.y > u) u = hi.y;
+      }
+      return { l, t, r, u };
+    };
+    const ua = union(ab), ub = union(bb);
+    if (ua.r < ub.l || ub.r < ua.l || ua.u < ub.t || ub.u < ua.t) return false;
+    const inside = (bx, u) => bx.upperBound.x >= u.l && bx.lowerBound.x <= u.r && bx.upperBound.y >= u.t && bx.lowerBound.y <= u.u;
+    const ai = [], bi = [];
+    for (let i = 0; i < ab.length; i++) if (inside(ab[i], ub)) ai.push(i);
+    for (let j = 0; j < bb.length; j++) if (inside(bb[j], ua)) bi.push(j);
+    for (const i of ai) {
+      const A = ab[i];
+      for (const j of bi) {
+        const B = bb[j];
+        if (A.upperBound.x < B.lowerBound.x || B.upperBound.x < A.lowerBound.x || A.upperBound.y < B.lowerBound.y || B.upperBound.y < A.lowerBound.y) continue;
+        if (exact(a[i], b[j])) return true;
+      }
+    }
+    return false;
+  }
+
   class Sprite {
     constructor(x, y, w, h, bodyType) {
       // The reference API constructor-argument dispatch, matched to actual lesson
@@ -1207,7 +1251,13 @@
       this.color = 'deeppink';
       this.layer = 0;
       this.visible = true;
-      this._scale = { x: 1, y: 1 };
+      // .scale.x / .scale.y write through to the collider (shCode #189), so the
+      // `s.scale.x = -1` form and the `s.scale = 2` form both reach it.
+      this._sx = 1; this._sy = 1;
+      this._scale = Object.defineProperties({}, {
+        x: { enumerable: true, get: () => this._sx, set: (v) => { this._sx = v; this._scaleCollider(); } },
+        y: { enumerable: true, get: () => this._sy, set: (v) => { this._sy = v; this._scaleCollider(); } },
+      });
       // true pins this sprite to the screen instead of the world — it ignores
       // the camera and draws after everything else. For HUDs. See render().
       this.screenSpace = false;
@@ -1293,7 +1343,11 @@
 
     _buildFixture() {
       if (this._hitboxFixtures) {
-        for (const fixture of this._hitboxFixtures) this._body.destroyFixture(fixture);
+        // planck also works the mass out again after EVERY shape removed. The mass is worked out once, when the new shapes are
+        // in (below), so those repeats are switched off for this body while its old shapes go.
+        const body = this._body;
+        body.resetMassData = () => {};
+        try { for (const fixture of this._hitboxFixtures) body.destroyFixture(fixture); } finally { delete body.resetMassData; }
         this._hitboxFixtures = null;
       } else if (this._fixture) { this._body.destroyFixture(this._fixture); }
       // The collider's size follows w/h, but only through sizes a collider
@@ -1303,8 +1357,14 @@
       const okSize = (v) => typeof v === 'number' && Number.isFinite(v) && v !== 0;
       if (okSize(this._w)) this._physW = Math.abs(this._w);
       if (okSize(this._h)) this._physH = Math.abs(this._h);
-      const pw = this._physW || 1, ph = this._physH || 1;
-      const r = pw / 2 / PXM;
+      // The collider follows .scale (shCode #189): a sprite drawn 3 times bigger
+      // is hit 3 times bigger. A negative scale only mirrors the art, so the
+      // collider uses its size. A circle has one radius, so it takes the larger
+      // axis; a box takes each axis for itself.
+      const [kx, ky] = this._colK();
+      this._colScale = kx + ',' + ky;
+      const pw = (this._physW || 1) * kx, ph = (this._physH || 1) * ky;
+      const r = (this._physW || 1) * Math.max(kx, ky) / 2 / PXM;
       const hw = pw / 2 / PXM;
       const hh = ph / 2 / PXM;
       const shape = this._shape === 'circle' ? pl.Circle(r) : pl.Box(hw, hh);
@@ -1317,10 +1377,16 @@
       };
       if (this._hitbox) {
         const ySign = ORIGIN_ === 'math' ? -1 : 1;
+        // planck works the body's mass out again after EVERY shape it is given, so a few hundred shapes cost the square of
+        // that. They are made with no density and given theirs afterwards, then the mass is worked out once.
         this._hitboxFixtures = this._hitbox.map(({ left, right, top, bottom }) => {
           const center = pl.Vec2((left + right) * hw, (top + bottom) * hh * ySign);
-          return this._body.createFixture({ ...fd, shape: pl.Box((right - left) * hw, (bottom - top) * hh, center) });
+          return this._body.createFixture({ ...fd, density: 0, shape: pl.Box((right - left) * hw, (bottom - top) * hh, center) });
         });
+        if (fd.density > 0) {
+          for (const fixture of this._hitboxFixtures) fixture.setDensity(fd.density);
+          this._body.resetMassData();
+        }
         this._fixture = this._hitboxFixtures[0];
       } else {
         this._fixture = this._body.createFixture(fd);
@@ -1419,10 +1485,12 @@
     // The body's own centre, in pixels: what the engine means by "where the sprite is".
     _centre() { const p = this._body.getPosition(); return { x: p.x * PXM, y: p.y * PXM }; }
     // From the centre to the origin point, in pixels, turned with the sprite.
-    _originOffset() {
+    // `k` is the scale the offset is for; only a scale change in progress passes it.
+    _originOffset(k) {
       const f = ORIGIN_VEC_[this._origin];
-      const lx = f[0] * (this._physW || 0) / 2;
-      const ly = f[1] * (this._physH || 0) / 2 * (ORIGIN_ === 'math' ? -1 : 1);
+      const [kx, ky] = k || this._colK();
+      const lx = f[0] * (this._physW || 0) * kx / 2;
+      const ly = f[1] * (this._physH || 0) * ky / 2 * (ORIGIN_ === 'math' ? -1 : 1);
       const a = this._body.getAngle();
       if (a === 0) return [lx, ly];
       const c = Math.cos(a), s = Math.sin(a);
@@ -1736,21 +1804,44 @@
     get scale() { return this._scale; }
     set scale(v) {
       const nz = (n, fallback) => (typeof n === 'number' ? (n || 0.01) : fallback);
-      if (typeof v === 'number') { this._scale.x = this._scale.y = v || 0.01; }
+      if (typeof v === 'number') { this._sx = this._sy = v || 0.01; }
       else if (v) {
         // `[2, 3]` as well as `{x: 2, y: 3}` — the reference API's typings advertise the
         // array form (the reference typings, `set scale(val: number | [] | {x,y})`) and
         // its setter reads val[0]/val[1]. Without this branch the assignment
         // is a silent no-op: no error, no change, nothing to debug.
-        this._scale.x = nz(v.x ?? v[0], this._scale.x);
-        this._scale.y = nz(v.y ?? v[1], this._scale.y);
+        this._sx = nz(v.x ?? v[0], this._sx);
+        this._sy = nz(v.y ?? v[1], this._sy);
       }
+      this._scaleCollider();
+    }
+
+    // The collider is as big as the art is drawn (.scale), so a new scale
+    // rebuilds it, keeping the origin point still as a w/h change does. Nothing
+    // is rebuilt when the sizes did not change (a mirror, or the same scale
+    // again), and a tween only rebuilds as the scale really moves.
+    _scaleCollider() {
+      if (!this._fixture || this._dead) return;
+      if (this._colScale === this._colK().join(',')) return;
+      // The origin point is read with the scale the collider HAD, then put back
+      // after the rebuild, so it does not move when the size changes.
+      let keep = null;
+      if (this._origin !== 'center') {
+        const p = this._body.getPosition(), o = this._originOffset(this._colScale.split(',').map(Number));
+        keep = { x: p.x * PXM + o[0], y: p.y * PXM + o[1] };
+      }
+      this._buildFixture();
+      this._originRestore(keep);
+      // The foot sensor (jump() / onGround) is placed from the collider's size, so it moves with it. The new sensor has
+      // no contacts until the next physics step: `born` makes _standing() ask the sprite's own contacts that frame, so a
+      // sprite that pulses its scale never loses a jump to the swap.
+      const st = this._jumping;
+      if (st && st.feet) { st.feet.remove(); this._makeFeet(st); st.born = FRAME_; }
     }
 
     // scaleBy multiplies the current scale instead of replacing it, so
     // `s.scaleBy(2)` doubles whatever the sprite is already at. One argument
-    // scales both axes. Note this changes the ART only — .scale does not
-    // resize the collider, which is why growing a hitbox still means .w/.h.
+    // scales both axes. The collider grows with it, as .scale does.
     scaleBy(x, y) {
       if (y === undefined) y = x;
       // Routed through the setter so scaleBy(0) gets the same zero-clamp as
@@ -2173,7 +2264,7 @@
         'textSize', '_textStroke', '_textStrokeWeight', 'screenSpace', 'debug', 'autoDraw', 'autoUpdate']) {
         c[k] = this[k];
       }
-      c._scale = { x: this._scale.x, y: this._scale.y };
+      c.scale = { x: this._scale.x, y: this._scale.y };
       if (!this._body.isActive()) c.physicsEnabled = false;
       // art: pictures are shared (they never change); animations are copied
       // so the clone keeps its own frame instead of flipping in step
@@ -2254,9 +2345,23 @@
       this._body.applyForceToCenter(pl.Vec2(_num(fx, 'sprite.applyForce(fx, fy): fx', 'sprite.applyForce(5, 0)'), _num(fy, 'sprite.applyForce(fx, fy): fy', 'sprite.applyForce(5, 0)')), true);
     }
 
+    // The size the collider really has: w and h times the scale (shCode #189).
+    // A circle is as wide as its larger axis.
+    // A zero scale reads as the same 0.01 the setter turns it into (the sprite
+    // is "gone", and so is what it can hit), whether it was set as `scale = 0` or
+    // written straight onto an axis. NaN or a non-number leaves the collider as it was.
+    _colK() {
+      const k = (n) => (typeof n !== 'number' || !Number.isFinite(n) ? 1 : n === 0 ? 0.01 : Math.abs(n));
+      return [k(this._sx), k(this._sy)];
+    }
+    _colSize() {
+      const [kx, ky] = this._colK();
+      if (this._shape === 'circle') { const d = this.w * Math.max(kx, ky); return { w: d, h: d }; }
+      return { w: this.w * kx, h: this.h * ky };
+    }
+
     _bounds() {
-      const w = this._shape === 'circle' ? this.w : this.w;
-      const h = this._shape === 'circle' ? this.w : this.h;
+      const { w, h } = this._colSize();
       const c = this._centre();
       return { l: c.x - w / 2, r: c.x + w / 2, t: c.y - h / 2, b: c.y + h / 2 };
     }
@@ -2312,12 +2417,12 @@
       if (this._hitboxFixtures || other._hitboxFixtures) {
         const aTransform = this._body.getTransform(), bTransform = other._body.getTransform();
         const a = this._hitboxFixtures || [this._fixture], b = other._hitboxFixtures || [other._fixture];
-        return a.some((af) => b.some((bf) => pl.testOverlap(af.getShape(), 0, bf.getShape(), 0, aTransform, bTransform)));
+        return _shapesOverlap(a, b, (af, bf) => pl.testOverlap(af.getShape(), 0, bf.getShape(), 0, aTransform, bTransform));
       }
       if (this._shape === 'circle' && other._shape === 'circle') {
         const a = this._centre(), b = other._centre();
         const dx = a.x - b.x, dy = a.y - b.y;
-        const rr = this.w / 2 + other.w / 2;
+        const rr = this._colSize().w / 2 + other._colSize().w / 2;
         return dx * dx + dy * dy <= rr * rr;
       }
       const a = this._bounds(), b = other._bounds();
@@ -2476,11 +2581,18 @@
       const st = { max: 1, power: 1, used: 0, fresh: false, down, feet: null, ground: null, born: FRAME_ };
       this._jumping = st;
       if (this._dead) return st;
-      const w = Math.abs(this.w) || 1;
-      const h = Math.abs(this.h) || 1;
-      st.feet = this.addSensor(0, down * (h / 2 + 2), Math.max(2, w - Math.max(4, w * 0.2)), 4);
+      this._makeFeet(st);
       JUMPERS_.push(this);
       return st;
+    }
+    // The thin foot sensor just under the collider. It is made from the collider's size, which follows .scale (shCode
+    // #189): a scale-3 player is 120 px tall, so a sensor at 22 px below its middle would sit inside its own body and
+    // onGround would never be true.
+    _makeFeet(st) {
+      const size = this._colSize();
+      const w = Math.abs(size.w) || 1;
+      const h = Math.abs(size.h) || 1;
+      st.feet = this.addSensor(0, st.down * (h / 2 + 2), Math.max(2, w - Math.max(4, w * 0.2)), 4);
     }
     _standing(st) {
       if (this._dead || !st.feet) return false;
@@ -2560,7 +2672,7 @@
     // sensor on a static or kinematic sprite sees only dynamic ones. Like
     // colliding(), the answer is from this frame's physics step. world.rayCast
     // reports a sensor's box as part of its sprite.
-    addSensor(offsetX = 0, offsetY = 0, w = this.w, h = this.h) {
+    addSensor(offsetX = 0, offsetY = 0, w = this._colSize().w, h = this._colSize().h) {
       for (const [k, v] of [['offsetX', offsetX], ['offsetY', offsetY], ['w', w], ['h', h]]) {
         if (typeof v !== 'number' || !Number.isFinite(v)) {
           throw new TypeError(`sprite.addSensor(offsetX, offsetY, w, h): ${k} must be a number`);
@@ -2704,9 +2816,11 @@
       if (this._tint || this._artFilter) this._paintEffects(); else this._paintArt();
       CTX_.restore();
 
-      // debug: collider outline, drawn rotated but NOT scaled (matches
-      // real p5play — it's showing the physics shape, not the art).
+      // debug: collider outline, drawn rotated. It is not drawn through the art's
+      // scale: the collider is already that size (see _buildFixture), and a
+      // mirror must not flip it.
       if (this.debug) {
+        const [kx, ky] = this._colK();
         CTX_.save();
         CTX_.globalAlpha = this.opacity;
         CTX_.translate(mid.x, mid.y);
@@ -2717,13 +2831,13 @@
         if (this._hitbox) {
           const ySign = ORIGIN_ === 'math' ? -1 : 1;
           for (const { left, right, top, bottom } of this._hitbox) {
-            CTX_.rect(left * this._physW, top * this._physH * ySign,
-              (right - left) * this._physW, (bottom - top) * this._physH * ySign);
+            CTX_.rect(left * this._physW * kx, top * this._physH * ky * ySign,
+              (right - left) * this._physW * kx, (bottom - top) * this._physH * ky * ySign);
           }
         } else if (this.shape === 'circle') {
-          CTX_.arc(0, 0, this.w / 2, 0, Math.PI * 2);
+          CTX_.arc(0, 0, this.w * Math.max(kx, ky) / 2, 0, Math.PI * 2);
         } else {
-          CTX_.rect(-this.w / 2, -this.h / 2, this.w, this.h);
+          CTX_.rect(-this.w * kx / 2, -this.h * ky / 2, this.w * kx, this.h * ky);
         }
         CTX_.stroke();
         CTX_.restore();
@@ -3683,7 +3797,7 @@
   // was written out three times, and getSpriteAt's copy lacked the HUD case).
   function _spriteNear(s, x, y, radius) {
     if (s.screenSpace) { const o = _frameOrigin(); x -= o.x; y -= o.y; }
-    if (s.shape === 'circle') { const m = s._centre(); return Math.hypot(x - m.x, y - m.y) <= s.w / 2 + radius; }
+    if (s.shape === 'circle') { const m = s._centre(); return Math.hypot(x - m.x, y - m.y) <= s._colSize().w / 2 + radius; }
     const b = s._bounds();
     const nx = Math.max(b.l, Math.min(x, b.r));
     const ny = Math.max(b.t, Math.min(y, b.b));
@@ -4382,7 +4496,8 @@
       if (hasTextureHitbox) {
         // The shape query for a texture hitbox uses rotated physics shapes.
         // Enclose the full rotated frame, including Planck's polygon skin.
-        const w = s._physW || 1, h = s._physH || 1;
+        const [kx, ky] = s._colK();
+        const w = (s._physW || 1) * kx, h = (s._physH || 1) * ky;
         const angle = s._body.getAngle();
         const sin = Math.abs(Math.sin(angle)), cos = Math.abs(Math.cos(angle));
         const hw = Math.max(w, w * cos + h * sin) / 2 + 1;

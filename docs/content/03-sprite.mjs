@@ -74,7 +74,7 @@ function drawTop() {
 
 \`.rotation\` is in degrees. 90 is a quarter turn, 180 is a half turn, 360 is a full turn.
 
-\`.scale\` grows or shrinks how the sprite is drawn: \`sprite.scale = 2\` doubles it both ways, and \`sprite.scale.x\` and \`sprite.scale.y\` stretch one way at a time. A negative scale mirrors the picture: \`sprite.scale.x = -1\` flips it left to right, so a player can face the other way, and \`sprite.scale.y = -1\` flips it upside down. The physics body stays the size you created it at, so very large scale values can look strange when the sprite collides.
+\`.scale\` grows or shrinks how the sprite is drawn: \`sprite.scale = 2\` doubles it both ways, and \`sprite.scale.x\` and \`sprite.scale.y\` stretch one way at a time. A negative scale mirrors the picture: \`sprite.scale.x = -1\` flips it left to right, so a player can face the other way, and \`sprite.scale.y = -1\` flips it upside down. The physics body grows and shrinks with it, so a sprite drawn three times bigger is hit three times bigger (a circle uses the larger of its two scales). A negative scale only mirrors the picture: the body keeps its size. \`.w\` and \`.h\` still read the size you made it at.
 
 \`sprite.scaleBy(2)\` multiplies the scale you have now instead of replacing it, so calling it three times with 1.25 makes the sprite 1.25 × 1.25 × 1.25 times bigger. Like \`.scale\` it only changes how the sprite is drawn.
 
@@ -223,7 +223,7 @@ Two numbers make a 50×50 square, three make a circle, and four make a rectangle
 
 \`new Sprite()\` with no numbers at all makes a 50×50 square in the middle of what the camera shows.
 
-You can change the size later: \`.w\` and \`.h\` (or \`.width\` and \`.height\`, or \`.diameter\` for a circle) resize the sprite AND its collider, so what you see is what bumps into things. On a circle, setting either \`.w\` or \`.h\` sets both, because a circle has one size. \`.scale\` is different: it only changes how the sprite is drawn.
+You can change the size later: \`.w\` and \`.h\` (or \`.width\` and \`.height\`, or \`.diameter\` for a circle) resize the sprite AND its collider, so what you see is what bumps into things. On a circle, setting either \`.w\` or \`.h\` sets both, because a circle has one size. \`.scale\` works on top of them: it multiplies \`.w\` and \`.h\` for the drawing AND the collider, so a 40 x 40 sprite with \`scale = 2\` is drawn and hit like an 80 x 80 one, and \`.w\` still reads 40.
 
 You can read \`.shape\` to check whether a sprite is 'circle' or 'rect', and set it to switch ('box' means the same as 'rect').`,
       code: `let ball;

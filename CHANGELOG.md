@@ -7,6 +7,24 @@ the latest tag.
 
 ## Unreleased
 
+- **`sprite.scale` now scales the collider too** (shCode #189), as p5play's does.
+  `sprite.scale = 3` on a 40 x 40 sprite is drawn AND hit like 120 x 120, in the
+  physics, `overlaps()`, the mouse tests, a texture's hitbox and the `debug`
+  outline; `.w` and `.h` still read 40. A negative scale only mirrors (the
+  collider keeps its size), a circle takes the larger axis, and a scale of 0 (a hidden
+  sprite) shrinks the collider to the same 0.01 the setter clamps to. `clone()`, group scales, `scaleBy()` and the
+  `'scale'` tween follow; a corner `origin` stays put while the scale changes.
+  **Behaviour change:** a sketch that used scale as a pure visual effect
+  (a pulsing sprite, a squash) now has a collider that pulses with it.
+- **A texture's hitbox may be up to 128 x 128** (shCode #191; it was 64 x 64), in `saveTexture(name, url, { hitbox })`.
+  The game makes one physics shape per rectangle of solid squares, and a hitbox of more than 2048 rectangles (the most a
+  64 x 64 mask could ever make, a checkerboard) is ignored with a note in the console, so a picture shared in a class
+  cannot slow every game that uses it.
+  **A hitbox with many rectangles is cheap now.** Building or rebuilding its shapes took the square of their number
+  (planck worked the mass out again after each one) and every pair of sprites whose boxes overlapped had every shape
+  tested against every shape each frame. Six static walls of 230 shapes each ran at 2 fps with nothing moving, now 50;
+  a 230-shape hitbox rebuilt every frame cost 14 ms, now 1. The answers are exactly the same.
+
 - `syncTimer(fn, ms, repeat?)` and `asyncTimer(fn, ms, repeat?)`: call a function
   every `ms` milliseconds (`repeat` is `true` unless you pass `false`, which calls
   it just once).
