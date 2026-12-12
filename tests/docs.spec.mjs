@@ -37,6 +37,11 @@ async function openExample(title) {
   await page.goto(srv.base + '/docs/index.html' + pg.hash, { waitUntil: 'load' });
   await page.waitForTimeout(1100);
   await page.locator('.btn-run').first().click();
+  // Since the docs got their own editor (39360e2) the preview sits below the first screen at this
+  // viewport (iframe top ~1008 px of 1000). Chromium does not run requestAnimationFrame in an
+  // offscreen cross-origin iframe, so the sketch never ticked (frameCount 0, update() never ran) and
+  // a click read "nothing happened". A reader scrolls to the preview to watch it; so does the test.
+  await page.locator('.sb-preview-body iframe').first().scrollIntoViewIfNeeded();
   await page.waitForTimeout(1800);
   const frame = page.frames().find((fr) => fr !== page.mainFrame() && fr.url().includes('runner.html'));
   return { ctx, page, frame, errors, pg };
