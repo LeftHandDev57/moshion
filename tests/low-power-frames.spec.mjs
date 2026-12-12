@@ -74,6 +74,19 @@ check('...and at 144 Hz', JSON.stringify(fps144.at120) === JSON.stringify(sixty.
 check('the picture is painted at a 30 Hz tick: the red box is on the canvas (a skipped paint would leave the draw() background)', plain30.pixel[0] > 200 && plain30.pixel[1] < 60 && plain30.pixel[2] < 60, plain30.pixel);
 check('frameRate() reads the game rate under a 30 Hz tick (50-70), not 30', plain30.rate >= 50 && plain30.rate <= 70, plain30);
 
+// ---- an on-time tick owes exactly one frame, and ordinary jank is not "caught up" -----------------------------
+{
+  const code = `
+    function setup() { new Canvas(200, 200); seen = []; last = -1; bad = 0; window.__result = () => ({ frames: frameCount, bad, frameCount }); }
+    function update() { if (last >= 0 && frameCount - last !== 1) bad++; last = frameCount; }
+    function draw() { background('#222'); }
+  `;
+  const r = (await scenario('60 Hz exactly once per frame', { code, seconds: 2 })).r;
+  check('at 60 Hz every frame is the next one: frameCount never jumps by two in a tick (the old loop ran exactly one per tick)', r.bad === 0 && r.frames > 80, r);
+  const j = (await scenario('a 25 ms tick', { ms: 25, code, seconds: 2 })).r;
+  check('a tick that is only 25 ms apart (about 1.5 frames, ordinary jank) runs one frame, as it always did: no double frames', j.bad === 0, j);
+}
+
 // ---- a genuinely slow machine must still slow down, not run ahead ------------------------------------------
 const SLOW = COUNT.replace('frames++;', 'frames++; { const t = performance.now(); while (performance.now() - t < 25); }');
 const slow = (await scenario('slow machine at a 30 Hz tick', { ms: 33, code: SLOW })).r;

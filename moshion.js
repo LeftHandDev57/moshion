@@ -6483,7 +6483,9 @@
       behind += tickGap;
       lastTick = now;
       if (behind < FRAME_MS_ - 1) { requestAnimationFrame(loop); return; }
-      const due = Math.min(MAX_CATCH_UP_, Math.max(1, Math.floor((behind + 1) / FRAME_MS_)));
+      // How many frames this tick owes comes from how LATE the tick itself is, never from `behind`, which always carries one banked frame: an
+      // on-time 60 Hz tick (and a 144 Hz one that runs) owes exactly one, as it always did; a tick about 1.75 frames late or more owes two or three.
+      const due = Math.min(MAX_CATCH_UP_, Math.max(1, Math.floor((tickGap + FRAME_MS_ / 4) / FRAME_MS_)));
       const affordable = Math.max(1, Math.floor(tickGap * 0.6 / workMs));
       const frames = tickGap <= 4 * FRAME_MS_ ? Math.min(due, affordable) : 1;
       behind = Math.min(behind - frames * FRAME_MS_, FRAME_MS_); // never bank more than one frame
