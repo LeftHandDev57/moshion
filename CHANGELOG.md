@@ -7,6 +7,13 @@ the latest tag.
 
 ## Unreleased
 
+- **Games keep their speed in Low Power Mode** (shCode #193). A phone or a Chromebook on battery saver slows the screen to about 30 updates a
+  second, and the loop ran one game frame per update, so every game ran at half speed. The loop now runs the frames that came due (at most 3 a
+  tick) and paints once, but only when the computer has time to spare: the extra frames must fit in 60% of the time the tick gave, by what a
+  frame has been costing. A slow computer still slows down rather than running ahead, a tab that comes back after seconds away runs one
+  frame (not a burst), `noLoop()` stops the frames still due, and 60 Hz and 144 Hz screens are exactly as before. `frameRate()` reads the
+  game's rate (about 60), not the screen's.
+
 - **`sprite.scale` now scales the collider too** (shCode #189), as p5play's does.
   `sprite.scale = 3` on a 40 x 40 sprite is drawn AND hit like 120 x 120, in the
   physics, `overlaps()`, the mouse tests, a texture's hitbox and the `debug`
