@@ -293,6 +293,41 @@ async function done(label, { page, errors }) {
   await done('size limit', t);
 }
 
+// ---- the piece limit: 2048 rectangles (the most a 64 x 64 mask could ever make) is kept, more is a plain box ----------
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = captureErrors(page);
+  const warnings = [];
+  page.on('console', (m) => { if (m.type() === 'warning') warnings.push(m.text()); });
+  const frame = await runSketch(page, srv.base, `
+    function setup() {
+      new Canvas(600, 400);
+      world.gravity.y = 0;
+      const checker = (n) => Array.from({ length: n * n }, (_, i) => (((i % n) + Math.floor(i / n)) % 2 ? '1' : '0')).join('');
+      saveTexture('chk64', '${URL2}', { hitbox: { w: 64, h: 64, mask: checker(64) } });    // 2048 rectangles
+      saveTexture('chk128', '${URL2}', { hitbox: { w: 128, h: 128, mask: checker(128) } }); // 8192 rectangles
+      ok = new Sprite(150, 200, 180, 180, 'static'); ok.texture = 'chk64';
+      refused = new Sprite(450, 200, 180, 180, 'static'); refused.texture = 'chk128';
+      refused2 = new Sprite(450, 100, 180, 180, 'static'); refused2.texture = 'chk128';   // a second sprite, the same texture
+    }
+    function draw() { background('#222'); }
+  `);
+  await waitFrames(frame, 10);
+  const r = await frame.evaluate(() => ({
+    okPieces: ok._hitbox ? ok._hitbox.length : 0, refusedPieces: refused._hitbox ? refused._hitbox.length : 0,
+    refusedIsBox: refused.overlaps(new Sprite(450, 200, 4, 'none')),
+  }));
+  check('a 64 x 64 checkerboard (2048 rectangles, the most that was ever possible) is still a hitbox', r.okPieces === 2048, r);
+  check('a 128 x 128 checkerboard (8192) is refused: the sprite is a plain box, so a point in its middle overlaps it', r.refusedPieces === 0 && r.refusedIsBox === true, r);
+  const said = warnings.filter((w) => /chk128/.test(w));
+  check('the refusal says so in the sketch console, once for two sprites, naming the texture, the count and the limit',
+    said.length === 1 && /8192 rectangles/.test(said[0]) && /at most 2048/.test(said[0]) && /plain box/.test(said[0]), warnings);
+  check('...and the 64 x 64 one, which is allowed, says nothing', !warnings.some((w) => /chk64/.test(w)), warnings);
+  const errs = [...errors, ...(await frameErrors(page))];
+  check('piece limit: no errors', errs.length === 0, errs);
+  await page.close();
+}
+
 await browser.close();
 srv.close();
 

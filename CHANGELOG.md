@@ -8,9 +8,13 @@ the latest tag.
 ## Unreleased
 
 - **A texture's hitbox may be up to 128 x 128** (shCode #191; it was 64 x 64), in `saveTexture(name, url, { hitbox })`.
-  What a hitbox costs is its number of rectangles, not its size: a 128 x 128 mask that merges into a few hundred
-  rectangles runs at a full 60 fps, one that is pure noise (thousands) does not, so keep a mask to bigger solid areas
-  (the shCode texture editor refuses to save one over 300 rectangles and offers Simplify).
+  The game makes one physics shape per rectangle of solid squares, and a hitbox of more than 2048 rectangles (the most a
+  64 x 64 mask could ever make, a checkerboard) is ignored with a note in the console, so a picture shared in a class
+  cannot slow every game that uses it.
+  **A hitbox with many rectangles is cheap now.** Building or rebuilding its shapes took the square of their number
+  (planck worked the mass out again after each one) and every pair of sprites whose boxes overlapped had every shape
+  tested against every shape each frame. Six static walls of 230 shapes each ran at 2 fps with nothing moving, now 50;
+  a 230-shape hitbox rebuilt every frame cost 14 ms, now 1. The answers are exactly the same.
 
 - `syncTimer(fn, ms, repeat?)` and `asyncTimer(fn, ms, repeat?)`: call a function
   every `ms` milliseconds (`repeat` is `true` unless you pass `false`, which calls
