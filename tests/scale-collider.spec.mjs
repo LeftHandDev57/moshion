@@ -195,6 +195,79 @@ async function done(label, { page, errors }) {
   await done('scale zero', t);
 }
 
+// ---- a scaled-up player can still stand and jump (the foot sensor follows the collider) -----------
+{
+  const t = await run(`
+    function setup() {
+      new Canvas(600, 400);
+      world.gravity.y = 10;
+      floor = new Sprite(300, 390, 600, 20, 'static');
+      p1 = new Sprite(100, 300, 30, 40); p1.rotationLock = true;
+      p3 = new Sprite(300, 200, 30, 40); p3.rotationLock = true; p3.scale = 3;     // 90 x 120
+      p3.onGround; p1.onGround;                                                       // the foot sensors exist from setup, as in a platformer
+      pLate = new Sprite(500, 300, 30, 40); pLate.rotationLock = true;
+      pLate.onGround;                                                                 // the foot sensor is made at scale 1 ...
+      pLate.scale = 2;                                                                // ... and the scale changes after
+    }
+    function draw() { background('#222'); }
+  `, 120);
+  const r = await t.frame.evaluate(() => {
+    const out = { ground: [p1.onGround, p3.onGround, pLate.onGround], y: [p1.y, p3.y, pLate.y].map((v) => Math.round(v)) };
+    out.jumped = [p1.jump(), p3.jump(), pLate.jump()];
+    out.vy = [p1.vel.y, p3.vel.y, pLate.vel.y].map((v) => Math.round(v * 10) / 10);
+    return out;
+  });
+  check('on the floor: onGround is true at scale 1, at scale 3 and when the scale changed after the first onGround', r.ground.every((v) => v === true), r);
+  check('they rest where their colliders say: bottom at the floor top (380): y 360, 320, 340', r.y[0] === 360 && Math.abs(r.y[1] - 320) <= 1 && Math.abs(r.y[2] - 340) <= 1, r.y);
+  check('jump() works at every scale and lifts each one', r.jumped.every((v) => v === true) && r.vy.every((v) => v < -3), r);
+  await done('scaled jumpers', t);
+}
+
+// ---- scale that changes EVERY frame (the docs pulse it; so does the Trail demo) -----------------------
+{
+  const t = await run(`
+    function setup() {
+      new Canvas(800, 400);
+      world.gravity.y = 10;
+      floor = new Sprite(400, 390, 800, 20, 'static');
+      box = new Sprite(100, 300, 40, 40); box.rotationLock = true;
+      pulse = [box];
+      jumper = new Sprite(200, 300, 30, 40); jumper.rotationLock = true; pulse.push(jumper);
+      jumper.onGround;
+      grp = new Group();
+      for (let i = 0; i < 50; i++) { const s = new grp.Sprite(20 + i * 15, 100, 10, 10); s.collider = 'none'; pulse.push(s); }
+      saveTexture('ell', '${URL2}', { hitbox: { w: 8, h: 8, mask: '1'.repeat(64) } });
+      hb = new Sprite(600, 300, 40, 40, 'static'); hb.texture = 'ell'; pulse.push(hb);
+      ys = []; t0 = performance.now(); n0 = frameCount; lost = 0;
+    }
+    function update() {
+      const k = 1 + 0.25 * Math.sin(frameCount / 6);
+      for (const s of pulse) s.scale = k;
+      ys.push([box.y, 380 - 20 * k, Math.abs(box.vel.y)]);
+      if (jumper.jumpsLeft < 1 && jumper.onGround) lost++;                 // standing on the floor but told it has no jump
+    }
+    function draw() { background('#222'); }
+  `, 360);
+  const r = await t.frame.evaluate(() => {
+    const tail = ys.slice(60);
+    return {
+      frames: frameCount, fps: Math.round((frameCount - n0) / ((performance.now() - t0) / 1000)),
+      boxFinite: ys.every((v) => v.every(Number.isFinite)),
+      // how far the box is from where its scale says it should rest (the floor top is 380, its half height is 20 x scale)
+      worstGap: Math.round(Math.max(...tail.map(([y, want]) => Math.abs(y - want))) * 10) / 10,
+      belowFloor: Math.max(...tail.map(([y, want]) => y - want)),
+      fastest: Math.round(Math.max(...tail.map((v) => v[2])) * 100) / 100,
+      lost, jumperCanJump: jumper.jumpsLeft, jumped: jumper.jump(),
+    };
+  });
+  check('a box on a floor pulsing 0.75-1.25 for 300 frames never sinks into it (never more than 1 px below where its scale puts it)', r.boxFinite && r.belowFloor <= 1, r);
+  check('...and follows the floor: never more than 6 px from where its scale puts it (a shrinking box falls the gap under gravity)', r.worstGap <= 6, r);
+  check('...and gains no energy: its fastest speed stays under 3 px a frame', r.fastest < 3, r);
+  check('a jumper pulsing its scale never loses its jump while on the floor, and can still jump', r.lost === 0 && r.jumped === true, r);
+  check('53 pulsing sprites (a 50-member group, a jumper, a box and a texture hitbox) still run at 40 fps or better', r.fps >= 40, r);
+  await done('pulsing scale', t);
+}
+
 await browser.close();
 srv.close();
 
