@@ -6466,18 +6466,39 @@
     let last = performance.now();
     let lastTick = last;
     let behind = FRAME_MS_; // so the very first tick always runs a frame
+    // LOW POWER MODE (shCode #193). On a phone or a Chromebook on battery saver the browser throttles requestAnimationFrame to about 30 ticks a
+    // second, and one frame per tick made every game run at half speed. The frames are per FRAME, not per tick: when a tick is late, the frames
+    // that came due since the last one are run now (at most MAX_CATCH_UP_, so 20 Hz is still whole), and the picture is painted once, for the
+    // last of them. It only does so when there is plainly time to spare, so it never makes a slow machine worse:
+    //   - the tick came late by a throttle's amount (4 frames or less), not because the tab was hidden for seconds (that runs ONE frame, as before);
+    //   - the extra frames fit in 60% of the time the tick gave, by what one frame has been costing (`workMs`, a running average that starts
+    //     pessimistic, so the first few ticks are one frame each). A light game catches up fully, a heavier one partly, and a machine that is
+    //     genuinely slow still slows down rather than jumping ahead, as it always did.
+    // A 60 Hz or 144 Hz screen never has a late tick, so nothing changes for them.
+    const MAX_CATCH_UP_ = 3;
+    let workMs = FRAME_MS_;
     function loop(now) {
       if (!_loopRunning) return; // noLoop(): fully stop, don't idle-spin rAF
-      behind += now - lastTick;
+      const tickGap = now - lastTick;
+      behind += tickGap;
       lastTick = now;
       if (behind < FRAME_MS_ - 1) { requestAnimationFrame(loop); return; }
-      behind = Math.min(behind - FRAME_MS_, FRAME_MS_); // never bank more than one frame
-      const dt = (now - last) / 1000;
-      DELTA_MS_ = now - last;
+      const due = Math.min(MAX_CATCH_UP_, Math.max(1, Math.floor((behind + 1) / FRAME_MS_)));
+      const affordable = Math.max(1, Math.floor(tickGap * 0.6 / workMs));
+      const frames = tickGap <= 4 * FRAME_MS_ ? Math.min(due, affordable) : 1;
+      behind = Math.min(behind - frames * FRAME_MS_, FRAME_MS_); // never bank more than one frame
+      const dt = (now - last) / 1000 / frames; // seconds per GAME frame
+      DELTA_MS_ = dt * 1000;
       last = now;
       const step = Math.min(dt, 0.05);
       if (dt > 0) FPS_ = 1 / dt; // frameRate() reads this — matches real q5's 1000/deltaTime
-
+      const t0 = performance.now();
+      for (let i = 0; i < frames && (i === 0 || _loopRunning); i++) runFrame(step, i === frames - 1);
+      workMs += ((performance.now() - t0) / frames - workMs) * 0.2;
+      requestAnimationFrame(loop);
+    }
+    // One game frame: update, physics, draw, and (on the last frame of a tick) the picture.
+    function runFrame(step, isLast) {
       FRAME_++;
       GAME_MS_ += step * 1000; // syncTimer's clock: moves only while frames run
       _spriteMouseFrameStart(); // sprite.mouse: who a press that just began belongs to
@@ -6513,8 +6534,14 @@
         }
         drawFn();
       } finally { queuedTexts = TEXT_QUEUE_; TEXT_QUEUE_ = null; }
-      render(queuedTexts);
-      _drawOverlays(); // showGrid()/showMouse(): over the world, under the HUD
+      // On a catch-up frame that is not the last of its tick nothing would show the picture, so the engine's own painting (the sprites, showGrid)
+      // waits for the frame that will be seen. The sketch's own draw() and drawTop() still run every game frame. noLoop() ends a tick early, so a
+      // frame after which the loop stopped is always painted.
+      const paint = isLast || !_loopRunning;
+      if (paint) {
+        render(queuedTexts);
+        _drawOverlays(); // showGrid()/showMouse(): over the world, under the HUD
+      }
       // drawTop(): the HUD hook. render() paints sprites AFTER the sketch's
       // draw(), so anything draw() puts on the canvas with primitives ends up
       // UNDERNEATH every sprite — a score at the top-left vanishes behind
@@ -6580,7 +6607,6 @@
       for (let i = ALL_.length - 1; i >= 0; i--) {
         if (ALL_[i]._dead) ALL_.splice(i, 1);
       }
-      requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
   }

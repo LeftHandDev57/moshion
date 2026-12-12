@@ -185,7 +185,7 @@ function draw() {
 
 Combine \`frameCount\` with \`Math.sin\` or \`Math.cos\` to get smooth back-and-forth motion without any physics.
 
-A game runs 60 frames a second on every screen, including 120 Hz and 144 Hz monitors, so \`frameCount\`, \`vel.x\` and \`every()\` mean the same thing on any computer. A slow computer can still fall below 60.
+A game runs 60 frames a second on every screen, including 120 Hz and 144 Hz monitors, so \`frameCount\`, \`vel.x\` and \`every()\` mean the same thing on any computer. Low Power Mode on a phone or a Chromebook slows the screen to about 30 updates a second, and the game then runs the frames it owes itself, up to three at a time, as long as the computer can keep up. A computer that cannot keep up still falls below 60.
 
 \`frameRate()\` (no arguments) returns how many frames per second your sketch is actually managing right now — call it inside \`draw()\` and print it if you want to see whether a busy scene is slowing things down.`,
       code: `let ball;
