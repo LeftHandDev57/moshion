@@ -1121,12 +1121,14 @@
     const raw = _storedItem(TEXMETA_PREFIX_ + name);
     if (raw === null || raw === undefined || !_savedTextureSrc(name)) return null;
     if (HITBOX_CACHE_.has(raw)) return HITBOX_CACHE_.get(raw);
-    const boxes = _parseHitbox(raw);
+    const boxes = _parseHitbox(raw, (n, most) => _warnOnce('hitbox:' + name,
+      `The hitbox of the texture '${name}' is made of ${n} rectangles and a sprite uses at most ${most}, so it is a plain box instead. ` +
+      `Paint bigger solid areas (the texture editor's Simplify does that) and save it again.`));
     if (HITBOX_CACHE_.size >= 256) HITBOX_CACHE_.clear();
     HITBOX_CACHE_.set(raw, boxes);
     return boxes;
   }
-  function _parseHitbox(raw) {
+  function _parseHitbox(raw, tooMany) {
     let meta;
     try { meta = JSON.parse(raw); } catch { return null; }
     if (typeof meta === 'string') {
@@ -1157,11 +1159,53 @@
       previous = row;
     }
     if (!boxes.length) return null;
+    // A hitbox is one physics shape per rectangle, and a 64 x 64 mask can never make more than 2048 of them (a checkerboard),
+    // so that is as many as were ever possible. A 128 x 128 mask could make 8192, so past 2048 it is refused rather than
+    // letting a picture shared in a class slow every game that uses it (shCode #191).
+    const MOST = 2048;
+    if (boxes.length > MOST) { if (tooMany) tooMany(boxes.length, MOST); return null; }
     for (const box of boxes) Object.freeze(box);
     return Object.freeze(boxes);
   }
 
   const WARNED_ANIS_ = new Set();
+  // Do any of the shapes in `a` touch any in `b`? `exact(af, bf)` is the real test. It costs far more than comparing
+  // two boxes, and a sprite with a texture hitbox has hundreds of shapes, so (a) the shapes' own boxes (planck keeps
+  // them, `getAABB`) are compared first, (b) the shapes that are not even inside the OTHER sprite's overall box are never
+  // looked at again, and (c) only the shapes left are tested against each other. The answer is the same as testing every
+  // pair: a shape cannot touch another whose box it does not touch. Every pair of sprites whose boxes overlap is tested
+  // once a frame (_updateOverlaps), and a hitbox map's box covers the whole world, so before this a six-wall scene with
+  // 230 shapes each ran at 2 fps with nothing moving.
+  function _shapesOverlap(a, b, exact) {
+    const box = (f) => (f.m_proxyCount > 0 ? f.m_proxies[0].aabb : null);
+    const ab = a.map(box), bb = b.map(box);
+    if (ab.includes(null) || bb.includes(null)) {
+      return a.some((af) => b.some((bf) => exact(af, bf))); // a shape with no box (its body is switched off): test it the long way
+    }
+    const union = (boxes) => {
+      let l = Infinity, t = Infinity, r = -Infinity, u = -Infinity;
+      for (const { lowerBound: lo, upperBound: hi } of boxes) {
+        if (lo.x < l) l = lo.x; if (lo.y < t) t = lo.y; if (hi.x > r) r = hi.x; if (hi.y > u) u = hi.y;
+      }
+      return { l, t, r, u };
+    };
+    const ua = union(ab), ub = union(bb);
+    if (ua.r < ub.l || ub.r < ua.l || ua.u < ub.t || ub.u < ua.t) return false;
+    const inside = (bx, u) => bx.upperBound.x >= u.l && bx.lowerBound.x <= u.r && bx.upperBound.y >= u.t && bx.lowerBound.y <= u.u;
+    const ai = [], bi = [];
+    for (let i = 0; i < ab.length; i++) if (inside(ab[i], ub)) ai.push(i);
+    for (let j = 0; j < bb.length; j++) if (inside(bb[j], ua)) bi.push(j);
+    for (const i of ai) {
+      const A = ab[i];
+      for (const j of bi) {
+        const B = bb[j];
+        if (A.upperBound.x < B.lowerBound.x || B.upperBound.x < A.lowerBound.x || A.upperBound.y < B.lowerBound.y || B.upperBound.y < A.lowerBound.y) continue;
+        if (exact(a[i], b[j])) return true;
+      }
+    }
+    return false;
+  }
+
   class Sprite {
     constructor(x, y, w, h, bodyType) {
       // The reference API constructor-argument dispatch, matched to actual lesson
@@ -1299,7 +1343,11 @@
 
     _buildFixture() {
       if (this._hitboxFixtures) {
-        for (const fixture of this._hitboxFixtures) this._body.destroyFixture(fixture);
+        // planck also works the mass out again after EVERY shape removed. The mass is worked out once, when the new shapes are
+        // in (below), so those repeats are switched off for this body while its old shapes go.
+        const body = this._body;
+        body.resetMassData = () => {};
+        try { for (const fixture of this._hitboxFixtures) body.destroyFixture(fixture); } finally { delete body.resetMassData; }
         this._hitboxFixtures = null;
       } else if (this._fixture) { this._body.destroyFixture(this._fixture); }
       // The collider's size follows w/h, but only through sizes a collider
@@ -1329,10 +1377,16 @@
       };
       if (this._hitbox) {
         const ySign = ORIGIN_ === 'math' ? -1 : 1;
+        // planck works the body's mass out again after EVERY shape it is given, so a few hundred shapes cost the square of
+        // that. They are made with no density and given theirs afterwards, then the mass is worked out once.
         this._hitboxFixtures = this._hitbox.map(({ left, right, top, bottom }) => {
           const center = pl.Vec2((left + right) * hw, (top + bottom) * hh * ySign);
-          return this._body.createFixture({ ...fd, shape: pl.Box((right - left) * hw, (bottom - top) * hh, center) });
+          return this._body.createFixture({ ...fd, density: 0, shape: pl.Box((right - left) * hw, (bottom - top) * hh, center) });
         });
+        if (fd.density > 0) {
+          for (const fixture of this._hitboxFixtures) fixture.setDensity(fd.density);
+          this._body.resetMassData();
+        }
         this._fixture = this._hitboxFixtures[0];
       } else {
         this._fixture = this._body.createFixture(fd);
@@ -2363,7 +2417,7 @@
       if (this._hitboxFixtures || other._hitboxFixtures) {
         const aTransform = this._body.getTransform(), bTransform = other._body.getTransform();
         const a = this._hitboxFixtures || [this._fixture], b = other._hitboxFixtures || [other._fixture];
-        return a.some((af) => b.some((bf) => pl.testOverlap(af.getShape(), 0, bf.getShape(), 0, aTransform, bTransform)));
+        return _shapesOverlap(a, b, (af, bf) => pl.testOverlap(af.getShape(), 0, bf.getShape(), 0, aTransform, bTransform));
       }
       if (this._shape === 'circle' && other._shape === 'circle') {
         const a = this._centre(), b = other._centre();
