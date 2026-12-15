@@ -20,7 +20,7 @@ function spy() {
     ctx[name] = (...a) => { ops.push(name === 'fillText' ? 'text:' + a[0] : 'rect ' + String(ctx.fillStyle)); return real(...a); };
   }
 }
-var tick = 0, handDraw = false, ghostRan = false;
+var tick = 0, handDraw = false, ghostRan = 0;
 function setup() {
   new Canvas(200, 200);
   world.gravity.y = 0;
@@ -34,7 +34,7 @@ function update() {
   tick++;
   if (tick === 2) {
     late = new Sprite(150, 150, 20, 20, 'static'); late.color = '#ff00ff'; late.layer = 1;
-    ghost = new ghosts.Sprite(100, 100, 10, 10, 'none'); ghost.update = () => { ghostRan = true; };
+    ghost = new ghosts.Sprite(100, 100, 10, 10, 'none'); ghost.update = () => { ghostRan++; };
   }
 }
 function draw() {
@@ -57,8 +57,25 @@ const state = await frame.evaluate(() => ({
   ops: lastOps.filter((o) => o === 'rect #0000ff' || o === 'rect #ff00ff'),
 }));
 check('G1a a sprite made after allSprites.autoDraw = false is not drawn by the engine', state.late === false && state.ops.length === 0, state);
-check('G1b a sprite joining a group after group.autoUpdate = false does not run its update', state.ghost === false && state.ghostRan === false, state);
+check('G1b a sprite joining a group after group.autoUpdate = false does not run its update', state.ghost === false && state.ghostRan === 0, state);
 check('G1c an untouched empty group reads autoDraw true', state.emptyReads === true, state);
+
+// #205: group.update() runs each member's own update() now, even with autoUpdate off, and skips deleted sprites.
+const groupUpdate = await frame.evaluate(() => {
+  ghosts.update();
+  const afterGroup = ghostRan;
+  allSprites.update();
+  const afterAll = ghostRan;
+  const gone = new ghosts.Sprite(100, 100, 10, 10, 'none');
+  let doomed = 0;
+  gone.update = () => { doomed++; };
+  gone.delete();
+  ghosts.update();
+  return { afterGroup, afterAll, afterDelete: ghostRan, doomed };
+});
+check('G1d group.update() runs each member\'s own update exactly once, even with autoUpdate off', groupUpdate.afterGroup === 1, groupUpdate);
+check('G1e allSprites.update() runs a member\'s own update when autoUpdate is off', groupUpdate.afterAll === 2, groupUpdate);
+check('G1f group.update() skips a deleted sprite', groupUpdate.afterDelete === 3 && groupUpdate.doomed === 0, groupUpdate);
 
 await frame.evaluate(() => { handDraw = true; });
 await waitFrames(frame, 6);
