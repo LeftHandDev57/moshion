@@ -680,6 +680,12 @@ declare class Group extends Array<Sprite> {
    *  painted (background first, text after). screenSpace members are drawn
    *  after the rest, without the camera. */
   draw(): void;
+  /** Runs each member's own `update` function once now, in member order,
+   *  skipping deleted sprites and members with no update function. Like
+   *  draw() ignoring autoDraw, it ignores autoUpdate: with
+   *  `allSprites.autoUpdate = false`, call `allSprites.update()` in update()
+   *  to choose when member updates run. Any group has it: `ghosts.update()`. */
+  update(): void;
 }
 
 // ---- tile maps and walls ---------------------------------------------------

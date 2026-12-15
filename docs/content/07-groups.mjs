@@ -368,19 +368,25 @@ function draw() {
     },
     {
       id: 'draw-yourself',
-      title: "Drawing sprites yourself: autoDraw and draw()",
+      title: "Drawing and updating sprites yourself: autoDraw, draw() and update()",
       body: `The engine draws every sprite for you after \`draw()\` runs. To choose the moment yourself, turn that off with \`allSprites.autoDraw = false\`. Set it once, in \`setup()\`: it covers the sprites you make later too, like bullets made in the middle of the game.
 
 Then call \`allSprites.draw()\` where you want the sprites to appear, in \`update()\` or \`draw()\`. It draws them right then, lowest layer first, so you can paint the background, then the sprites, then words over the top. Any group works the same way: \`enemies.autoDraw = false\` and \`enemies.draw()\` for just the enemies.
 
-\`autoUpdate\` works like \`autoDraw\`: \`ghosts.autoUpdate = false\` stops the update you gave each ghost, for the ghosts you have now and the ones you make later. Set either one back to \`true\` to hand the job back to the engine.`,
+\`autoUpdate\` works like \`autoDraw\`: \`ghosts.autoUpdate = false\` stops the update you gave each ghost, for the ghosts you have now and the ones you make later. Set either one back to \`true\` to hand the job back to the engine.
+
+To run those updates yourself, call \`allSprites.update()\` (or \`ghosts.update()\` for one group). It runs each living member's own \`update\` function once now, whatever \`autoUpdate\` says, and skips sprites that have no \`update\` function.`,
       code: `let player;
 
 function setup() {
   new Canvas(400, 300);
   allSprites.autoDraw = false; // I will draw the sprites myself
+  allSprites.autoUpdate = false; // and run their updates myself
   player = new Sprite(200, 150, 50, 50);
   player.color = 'deepskyblue';
+  player.update = function () {
+    this.rotation += 2;
+  };
 }
 
 function update() {
@@ -389,6 +395,7 @@ function update() {
     dot.color = 'gold';
     dot.collider = 'none';
   }
+  allSprites.update(); // run each sprite's own update here
 }
 
 function draw() {
@@ -396,7 +403,7 @@ function draw() {
   allSprites.draw(); // the sprites go here
   fill('white');
   textSize(16);
-  text('Click to add a dot.', 20, 40); // drawn over every sprite
+  text('Click to add a dot. The square turns by itself.', 20, 40); // drawn over every sprite
 }`,
     },
   ],

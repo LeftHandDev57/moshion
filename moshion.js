@@ -3555,6 +3555,18 @@
       _drawSprites(list.filter((s) => s.screenSpace), false, true);
     }
 
+    // group.update(): run each member's own update() function once now, in
+    // member order, skipping deleted sprites. Like draw() ignoring autoDraw,
+    // this ignores autoUpdate: `allSprites.autoUpdate = false` stops the
+    // engine's automatic pass, and calling allSprites.update() yourself
+    // decides when member updates run (shCode #205). Snapshot the members so
+    // an update that deletes or adds sprites cannot disturb the loop.
+    update() {
+      for (const s of [...this]) {
+        if (s && !s._dead && typeof s.update === 'function') s.update();
+      }
+    }
+
     // cull(margin) or cull(top, bottom, left, right): delete members that have
     // drifted this far outside the canvas, returning how many went. With a
     // callback, it runs that instead of deleting — the escape hatch for
