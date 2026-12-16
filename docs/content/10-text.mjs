@@ -330,7 +330,9 @@ function draw() {
       title: 'Text gradients',
       body: `\`textGradient(from, to, direction?)\` blends two colours across a block of text. The default is \`'horizontal'\` (left to right). Use \`'vertical'\` for top to bottom. Both colours can come from \`rgba()\` if you want transparency.
 
-Pass the gradient as the last argument to \`text()\`, or assign it to \`sprite.textColor\`. The gradient fits the full block when the text spans multiple lines. You can reuse the same gradient for several labels and change back to a single colour at any time.`,
+Pass the gradient as the last argument to \`text()\`, or assign it to \`sprite.textColor\`. The gradient fits the full block when the text spans multiple lines. You can reuse the same gradient for several labels and change back to a single colour at any time.
+
+Pass an array for a gradient with more colours. Set \`seconds\` to make the colours travel across the text and repeat. For example, \`textGradient(['gold', 'tomato', 'violet'], { seconds: 3 })\` loops every three seconds. Omit \`seconds\` for a still gradient. Add \`direction: 'vertical'\` to run the wave vertically. The wave pauses when the sketch pauses.`,
       code: `let sign;
 let sunset;
 
@@ -343,7 +345,10 @@ function setup() {
   sign.text = 'SUNSET';
   sign.textFont = 'arcade';
   sign.textSize = 36;
-  sign.textColor = textGradient('gold', 'tomato', 'vertical');
+  sign.textColor = textGradient(['gold', 'tomato', 'violet'], {
+    direction: 'vertical',
+    seconds: 3,
+  });
 }
 
 function draw() {

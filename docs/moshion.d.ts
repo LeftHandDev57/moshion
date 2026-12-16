@@ -1289,8 +1289,9 @@ declare function text(str: string, x: number, y: number, size?: number, color?: 
 /** @hidden Brand for gradients returned by textGradient(). */
 declare const textGradientBrand: unique symbol;
 type TextGradient = { readonly [textGradientBrand]: true };
-/** A two-colour gradient for text() or sprite.textColor. It fits the whole text block, left to right or top to bottom. */
+/** A gradient for text() or sprite.textColor. It fits the whole text block, and a palette can loop in a given number of seconds. */
 declare function textGradient(from: string, to: string, direction?: 'horizontal' | 'vertical'): TextGradient;
+declare function textGradient(colors: readonly string[], options?: { direction?: 'horizontal' | 'vertical'; seconds?: number }): TextGradient;
 /**
  * Draws a light grid with labelled axes over the canvas, in the ACTIVE
  * coordinates, so students can see where (0, 0) is and which way y goes:

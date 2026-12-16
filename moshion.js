@@ -4902,26 +4902,37 @@
 
   const TEXT_GRADIENT_ = Symbol('textGradient');
   function textGradient(from, to, direction = 'horizontal') {
-    for (const color of [from, to]) {
+    let colors = [from, to];
+    let seconds;
+    if (Array.isArray(from)) {
+      colors = [...from];
+      direction = to?.direction ?? 'horizontal';
+      seconds = to?.seconds;
+    }
+    if (colors.length < 2) throw new TypeError('textGradient() needs at least two colours');
+    for (const color of colors) {
       if (typeof color !== 'string' || !color.trim() || global.CSS?.supports('color', color) === false) {
-        throw new TypeError(`textGradient(from, to): expected a CSS colour, got ${String(color)}`);
+        throw new TypeError(`textGradient(): expected a CSS colour, got ${String(color)}`);
       }
     }
     if (direction !== 'horizontal' && direction !== 'vertical') {
-      throw new TypeError("textGradient(from, to, direction): direction must be 'horizontal' or 'vertical'");
+      throw new TypeError("textGradient(): direction must be 'horizontal' or 'vertical'");
     }
-    return Object.freeze({ [TEXT_GRADIENT_]: true, from, to, direction });
+    if (seconds !== undefined && (!Number.isFinite(seconds) || seconds <= 0)) {
+      throw new TypeError('textGradient(): seconds must be a finite number above 0');
+    }
+    return Object.freeze({ [TEXT_GRADIENT_]: true, colors: Object.freeze(colors), direction, seconds });
   }
 
   // Make the gradient in the same local coordinates as the letters, after
   // the camera transform and any math-mode flip.
   function _textGradientFill(paint, lines, x, y, size, lead, align, spacing) {
-    let gradient;
+    let x1 = x, y1 = y, x2 = x, y2 = y;
     if (paint.direction === 'horizontal') {
       let width = 1;
       for (const line of lines) width = Math.max(width, _lineWidth(line, spacing));
-      const left = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
-      gradient = CTX_.createLinearGradient(left, y, left + width, y);
+      x1 = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
+      x2 = x1 + width;
     } else {
       let top = Infinity, bottom = -Infinity;
       for (let i = 0; i < lines.length; i++) {
@@ -4932,10 +4943,23 @@
         bottom = Math.max(bottom, baseline + (metrics.actualBoundingBoxDescent ?? 0));
       }
       if (top === Infinity) { top = y - size; bottom = y; }
-      gradient = CTX_.createLinearGradient(x, top, x, Math.max(top + 1, bottom));
+      y1 = top;
+      y2 = Math.max(top + 1, bottom);
     }
-    gradient.addColorStop(0, paint.from);
-    gradient.addColorStop(1, paint.to);
+    const { colors, seconds } = paint;
+    if (seconds === undefined) {
+      const gradient = CTX_.createLinearGradient(x1, y1, x2, y2);
+      colors.forEach((color, i) => gradient.addColorStop(i / (colors.length - 1), color));
+      return gradient;
+    }
+
+    // Slide two copies of the palette across the block. Closing each copy
+    // with the first colour keeps the wave continuous at the loop point.
+    const phase = (FRAME_ / FPS % seconds) / seconds;
+    const dx = x2 - x1, dy = y2 - y1;
+    const gradient = CTX_.createLinearGradient(x1 - dx * phase, y1 - dy * phase, x2 + dx * (1 - phase), y2 + dy * (1 - phase));
+    const segments = colors.length * 2;
+    for (let i = 0; i <= segments; i++) gradient.addColorStop(i / segments, colors[i % colors.length]);
     return gradient;
   }
 
