@@ -242,9 +242,9 @@
 		window.__moshionStorage = (store && typeof store === 'object') ? store : {};
 		// Fonts load in the background, so a sketch's first frames would show
 		// monospace. Wait (at most 2 s) for the fonts it names in
-		// textFont('...') -- after the store is here, so a saved font counts.
+		// textFont('...') and sprite.textFont = '...' after the store is here.
 		var src = code || urlCode || '';
-		var fonts = [], fm, fre = /textFont\(\s*(['"`])([A-Za-z][A-Za-z0-9_]*)\1/g;
+		var fonts = [], fm, fre = /(?:\btextFont\s*\(|\.textFont\s*=)\s*(['"`])([A-Za-z][A-Za-z0-9_]*)\1/g;
 		while ((fm = fre.exec(src))) fonts.push(fm[2]);
 		var go = function () { run(code || urlCode); };
 		if (fonts.length && typeof window._moshionPreloadFonts === 'function') {

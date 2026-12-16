@@ -2261,7 +2261,7 @@
       c.rotation = this.rotation;
       // looks
       for (const k of ['color', 'layer', 'visible', 'stroke', 'strokeWeight', 'opacity', 'text', 'textColor',
-        'textSize', '_textStroke', '_textStrokeWeight', 'screenSpace', 'debug', 'autoDraw', 'autoUpdate']) {
+        'textSize', 'textFont', '_textStroke', '_textStrokeWeight', 'screenSpace', 'debug', 'autoDraw', 'autoUpdate']) {
         c[k] = this[k];
       }
       c.scale = { x: this._scale.x, y: this._scale.y };
@@ -2483,6 +2483,13 @@
     // moSHion's effective defaults, adopt the surface).
     get textFill() { return this.textColor; }
     set textFill(v) { this.textColor = v; }
+    get textFont() { return this._textFont ?? DEFAULT_FONT_; }
+    set textFont(name) {
+      const family = _resolveTextFont(name, 'sprite.textFont');
+      if (!family) return;
+      this._textFont = name;
+      this._textFamily = family;
+    }
     // textStroke/textStrokeWeight: outline for sprite.text, drawn in _draw()
     // below only when a stroke color is set (the reference implementation).
     get textStroke() { return this._textStroke; }
@@ -2854,7 +2861,7 @@
         CTX_.globalAlpha = this.opacity;
         CTX_.translate(mid.x, mid.y);
         if (ORIGIN_ === 'math') CTX_.scale(1, -1); // read upright through the flipped frame
-        CTX_.font = `${this.textSize}px monospace`;
+        CTX_.font = `${this.textSize}px ${this._textFamily ?? DEFAULT_FONT_}`;
         CTX_.textAlign = 'center';
         CTX_.textBaseline = 'middle';
         // A '\n' in a label starts a new line, like text() (#186). The block is centred
@@ -2863,16 +2870,19 @@
         const label = String(this.text);
         const rows = label.indexOf('\n') === -1 ? null : label.split('\n');
         const lead = this.textSize * 1.25;
+        const firstY = rows ? -(rows.length - 1) * lead / 2 : 0;
         // Stroke BEFORE fill (canvas convention for outlined text — a fill
         // laid down first would be covered by a wide stroke).
         if (this._textStroke) {
           CTX_.strokeStyle = this._textStroke;
           CTX_.lineWidth = this._textStrokeWeight || 1;
-          if (rows) rows.forEach((r, i) => CTX_.strokeText(r, 0, (i - (rows.length - 1) / 2) * lead));
+          if (rows) rows.forEach((r, i) => CTX_.strokeText(r, 0, firstY + i * lead));
           else CTX_.strokeText(label, 0, 0);
         }
-        CTX_.fillStyle = this.textColor;
-        if (rows) rows.forEach((r, i) => CTX_.fillText(r, 0, (i - (rows.length - 1) / 2) * lead));
+        CTX_.fillStyle = this.textColor?.[TEXT_GRADIENT_]
+          ? _textGradientFill(this.textColor, rows ?? [label], 0, firstY, this.textSize, lead, 'center', 0)
+          : this.textColor;
+        if (rows) rows.forEach((r, i) => CTX_.fillText(r, 0, firstY + i * lead));
         else CTX_.fillText(label, 0, 0);
         CTX_.restore();
       }
@@ -3620,7 +3630,7 @@
   // the sketch invents (hp) is still a default for new members only.
   const GROUP_CASCADE_ = [
     'color', 'colour', 'stroke', 'strokeWeight', 'layer', 'visible', 'opacity', 'debug',
-    'text', 'textColor', 'textFill', 'textSize', 'textStroke', 'textStrokeWeight',
+    'text', 'textColor', 'textFill', 'textSize', 'textFont', 'textStroke', 'textStrokeWeight',
     'w', 'h', 'width', 'height', 'diameter', 'd', 'r', 'radius', 'shape',
     'collider', 'body', 'physicsType', 'bounciness', 'friction', 'density',
     'drag', 'rotationDrag', 'rotationLock', 'gravityScale', 'origin', 'textureFit', 'tint',
@@ -4749,13 +4759,13 @@
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out.buffer;
   }
-  const FONT_LOADS_ = {};           // name -> { family, promise }
-  const FONT_WARNED_ = {};
+  const FONT_LOADS_ = Object.create(null); // name -> { family, promise }
+  const FONT_WARNED_ = Object.create(null);
   function _loadFont(name) {
     if (FONT_LOADS_[name]) return FONT_LOADS_[name].family;
     const saved = _savedFontSrc(name);
     const cat = _fontCatalog();
-    const entry = saved ? null : cat.fonts[name];
+    const entry = !saved && Object.hasOwn(cat.fonts, name) ? cat.fonts[name] : null;
     if (!saved && !entry) return null;
     const css = 'moshion-' + (saved ? 'saved-' : '') + name;
     let promise = Promise.resolve(true);
@@ -4779,24 +4789,26 @@
     FONT_LOADS_[name] = { family: '"' + css + '", monospace', promise: promise };
     return FONT_LOADS_[name].family;
   }
+  function _resolveTextFont(name, target) {
+    if (typeof name !== 'string' || !name) {
+      throw new TypeError(`${target}: name must be a font's name in quotes, like 'rounded' -- got ${String(name)}`);
+    }
+    if (name === DEFAULT_FONT_) return DEFAULT_FONT_;
+    const family = _loadFont(name);
+    if (!family && !FONT_WARNED_[name]) {
+      FONT_WARNED_[name] = true;
+      const all = fontNames();
+      const near = all.filter(function (n) { return n.toLowerCase().indexOf(name.toLowerCase()) !== -1; }).slice(0, 5);
+      console.warn('No font named "' + name + '". ' +
+        (near.length ? 'Did you mean: ' + near.join(', ') + '?'
+                     : 'There are ' + all.length + ' fonts -- call fontNames() to list them.'));
+    }
+    return family;
+  }
   function textFont(name) {
     if (name === undefined) return TEXT_FONT_;
-    if (typeof name !== 'string' || !name) {
-      throw new TypeError(`textFont(name): name must be a font's name in quotes, like textFont('rounded') -- got ${String(name)}`);
-    }
-    if (name === DEFAULT_FONT_) { TEXT_FONT_ = name; TEXT_FAMILY_ = 'monospace'; return; }
-    const family = _loadFont(name);
-    if (!family) {
-      if (!FONT_WARNED_[name]) {
-        FONT_WARNED_[name] = true;
-        const all = fontNames();
-        const near = all.filter(function (n) { return n.toLowerCase().indexOf(name.toLowerCase()) !== -1; }).slice(0, 5);
-        console.warn('No font named "' + name + '". ' +
-          (near.length ? 'Did you mean: ' + near.join(', ') + '?'
-                       : 'There are ' + all.length + ' fonts -- call fontNames() to list them.'));
-      }
-      return;
-    }
+    const family = _resolveTextFont(name, 'textFont(name)');
+    if (!family) return;
     TEXT_FONT_ = name;
     TEXT_FAMILY_ = family;
   }
@@ -4888,6 +4900,45 @@
     return (st.italic ? 'italic ' : '') + (st.weight !== 400 ? st.weight + ' ' : '') + size + 'px ' + st.family;
   }
 
+  const TEXT_GRADIENT_ = Symbol('textGradient');
+  function textGradient(from, to, direction = 'horizontal') {
+    for (const color of [from, to]) {
+      if (typeof color !== 'string' || !color.trim() || global.CSS?.supports('color', color) === false) {
+        throw new TypeError(`textGradient(from, to): expected a CSS colour, got ${String(color)}`);
+      }
+    }
+    if (direction !== 'horizontal' && direction !== 'vertical') {
+      throw new TypeError("textGradient(from, to, direction): direction must be 'horizontal' or 'vertical'");
+    }
+    return Object.freeze({ [TEXT_GRADIENT_]: true, from, to, direction });
+  }
+
+  // Make the gradient in the same local coordinates as the letters, after
+  // the camera transform and any math-mode flip.
+  function _textGradientFill(paint, lines, x, y, size, lead, align, spacing) {
+    let gradient;
+    if (paint.direction === 'horizontal') {
+      let width = 1;
+      for (const line of lines) width = Math.max(width, _lineWidth(line, spacing));
+      const left = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
+      gradient = CTX_.createLinearGradient(left, y, left + width, y);
+    } else {
+      let top = Infinity, bottom = -Infinity;
+      for (let i = 0; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        const metrics = CTX_.measureText(lines[i]);
+        const baseline = y + i * lead;
+        top = Math.min(top, baseline - (metrics.actualBoundingBoxAscent ?? size));
+        bottom = Math.max(bottom, baseline + (metrics.actualBoundingBoxDescent ?? 0));
+      }
+      if (top === Infinity) { top = y - size; bottom = y; }
+      gradient = CTX_.createLinearGradient(x, top, x, Math.max(top + 1, bottom));
+    }
+    gradient.addColorStop(0, paint.from);
+    gradient.addColorStop(1, paint.to);
+    return gradient;
+  }
+
   // textLayer(n): put text() among the sprites (shCode #101, 2026-11-11).
   // Text drawn in draw() is painted BEFORE render(), so it sits under every
   // sprite, and drawTop() puts it over all of them; nothing went in between.
@@ -4930,7 +4981,8 @@
   function _paintText(str, x, y, size, color, align, withCamera, st) {
     CTX_.save();
     _applyFrame(withCamera);
-    CTX_.fillStyle = color;
+    const gradient = color?.[TEXT_GRADIENT_];
+    if (!gradient) CTX_.fillStyle = color;
     CTX_.font = _fontString(st, size);
     CTX_.textAlign = align;
     const lines = typeof str === 'string' && str.indexOf('\n') !== -1;
@@ -4944,7 +4996,10 @@
       CTX_.scale(1, -1);
       ox = 0; oy = 0;
     }
-    if (plain) CTX_.fillText(str, ox, oy);
+    if (plain) {
+      if (gradient) CTX_.fillStyle = _textGradientFill(color, [String(str)], ox, oy, size, 0, align, 0);
+      CTX_.fillText(str, ox, oy);
+    }
     else _paintLines(String(str), ox, oy, size, color, align, st);
     CTX_.restore();
   }
@@ -4992,6 +5047,7 @@
     const lead = st.leading !== null ? st.leading : size * 1.25;
     const thick = Math.max(1, size / 14);
     CTX_.textAlign = 'left';
+    if (color?.[TEXT_GRADIENT_]) CTX_.fillStyle = _textGradientFill(color, lines, x, y, size, lead, align, st.spacing);
     if (st.outline) {
       CTX_.strokeStyle = st.outline.color;
       CTX_.lineWidth = st.outline.weight * 2; // half of it is under the letter
@@ -6675,6 +6731,7 @@
   global.textStyle = textStyle;
   global.textWeight = textWeight;
   global.textFont = textFont;
+  global.textGradient = textGradient;
   global.fontNames = fontNames;
   global._moshionPreloadFonts = _preloadFonts;
   global.textDecoration = textDecoration;

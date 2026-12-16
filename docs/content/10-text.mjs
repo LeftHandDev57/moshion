@@ -292,6 +292,8 @@ function draw() {
 
 \`sprite.textColor\` and \`sprite.textSize\` style it, same idea as \`fill()\`/textSize() for the global \`text()\` function but scoped to just this one sprite. It respects \`sprite.opacity\` too, so a fading sprite's label fades with it.
 
+Set \`sprite.textFont = 'arcade'\` to change the label's typeface. Use any built-in or saved name from \`fontNames()\`. Use \`'monospace'\` to return to the default. You can also set a group's \`.textFont\` to give all its members the same font.
+
 \`sprite.textStroke\` is the colour of an outline around the letters, and \`sprite.textStrokeWeight\` is how thick that outline is in pixels. An outline keeps a label easy to read on a busy colour.
 
 A '\\n' inside a label starts a new line, the same as in \`text()\`, and the lines are centred on the sprite: \`sprite.text = 'Logs: ' + logs + '\\nBranches: ' + branches\`. A number you have not set yet shows as the word undefined, so give every counter a starting value, like \`let logs = 0\`.
@@ -308,6 +310,7 @@ function setup() {
   enemy.text = 'HP 3';
   enemy.textColor = 'white';
   enemy.textSize = 14;
+  enemy.textFont = 'arcade';
   enemy.textStroke = 'black';
   enemy.textStrokeWeight = 3;
 }
@@ -320,6 +323,34 @@ function update() {
 
 function draw() {
   background('#222');
+}`,
+    },
+    {
+      id: 'text-gradients',
+      title: 'Text gradients',
+      body: `\`textGradient(from, to, direction?)\` blends two colours across a block of text. The default is \`'horizontal'\` (left to right). Use \`'vertical'\` for top to bottom. Both colours can come from \`rgba()\` if you want transparency.
+
+Pass the gradient as the last argument to \`text()\`, or assign it to \`sprite.textColor\`. The gradient fits the full block when the text spans multiple lines. You can reuse the same gradient for several labels and change back to a single colour at any time.`,
+      code: `let sign;
+let sunset;
+
+function setup() {
+  new Canvas(400, 260);
+  sunset = textGradient('gold', 'tomato');
+
+  sign = new Sprite(200, 150, 180, 60, 'none');
+  sign.color = 'transparent';
+  sign.text = 'SUNSET';
+  sign.textFont = 'arcade';
+  sign.textSize = 36;
+  sign.textColor = textGradient('gold', 'tomato', 'vertical');
+}
+
+function draw() {
+  background('#1b1d2a');
+  textFont('arcade');
+  textAlign(CENTER);
+  text('GOLDEN HOUR', 200, 75, 36, sunset);
 }`,
     },
   ],

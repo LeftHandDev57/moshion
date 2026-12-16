@@ -219,10 +219,12 @@ declare class Sprite {
   // null/'' draws nothing.
   /** A label drawn over the middle of the sprite. Numbers work (0 shows "0"); null or '' shows nothing. */
   text: string | number | null;
-  /** Colour of the sprite's label. */
-  textColor: string;
+  /** CSS colour or textGradient() for the sprite's label. */
+  textColor: string | TextGradient | CanvasGradient;
   /** Size of the sprite's label, in pixels. */
   textSize: number;
+  /** Built-in or saved font name for this sprite's label. Defaults to 'monospace'. */
+  textFont: string;
   // opacity: 0..1, honoured by the sprite's own draw (art, debug outline,
   // and text all fade together).
   /** How see-through the sprite is: 0 invisible, 1 solid (the default). */
@@ -513,7 +515,7 @@ declare class Sprite {
   /** @deprecated Another name for color: use color instead. */
   fill: string;
   /** @deprecated Another name for textColor: use textColor instead. */
-  textFill: string;
+  textFill: string | TextGradient | CanvasGradient;
   /** Outline colour for the sprite's label, or null for none. */
   textStroke: string;
   /** Outline thickness for the sprite's label, in pixels. */
@@ -599,6 +601,8 @@ declare class Group extends Array<Sprite> {
   pattern: string | HTMLImageElement | HTMLCanvasElement | ImageBitmap | null;
   /** Art for every member, current and future (`new group.Sprite()`). */
   image: string | HTMLImageElement | HTMLCanvasElement | ImageBitmap | null;
+  /** Font name for the labels of all current and future members. */
+  textFont: string;
   /** Scale for every member, current and future. A number sets both axes;
    *  `group.scale.y = 3` or `group.scale = { y: 3 }` sets one and leaves the other. */
   get scale(): { x: number; y: number };
@@ -1281,7 +1285,12 @@ declare function background(gray: number, alpha: number): void;
 declare function background(r: number, g: number, b: number, alpha?: number): void;
 /** Text with its baseline on y. The letters rise above the baseline in both
  *  coordinate modes, so in math mode they rise toward +y; never mirrored. */
-declare function text(str: string, x: number, y: number, size?: number, color?: string): void;
+declare function text(str: string, x: number, y: number, size?: number, color?: string | TextGradient | CanvasGradient): void;
+/** @hidden Brand for gradients returned by textGradient(). */
+declare const textGradientBrand: unique symbol;
+type TextGradient = { readonly [textGradientBrand]: true };
+/** A two-colour gradient for text() or sprite.textColor. It fits the whole text block, left to right or top to bottom. */
+declare function textGradient(from: string, to: string, direction?: 'horizontal' | 'vertical'): TextGradient;
 /**
  * Draws a light grid with labelled axes over the canvas, in the ACTIVE
  * coordinates, so students can see where (0, 0) is and which way y goes:
