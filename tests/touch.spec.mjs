@@ -285,7 +285,30 @@ const browser = await launch();
   const restarted = await read();
   check('T3j an off-canvas move stays held until cancel and cannot start a drag on the next touch',
     outside && restarted.held && restarted.on && restarted.x === 200 && !restarted.drag, restarted);
+
+  // Hybrid devices have both event streams. The first active input owns
+  // the simulated pointer until its release, in either order.
+  await frame.evaluate(() => {
+    const c = document.querySelector('canvas');
+    const r = c.getBoundingClientRect();
+    window.sendMouse = type => c.dispatchEvent(new MouseEvent(type, {
+      clientX: r.left + 15, clientY: r.top + 10, bubbles: true
+    }));
+    sendMouse('mousemove'); sendMouse('mouseup'); sendMouse('mouseleave');
+  });
+  await waitFrames(frame, 2);
+  const finger = await read();
+  check('T3k mouse movement and release cannot interrupt an active touch',
+    finger.held && finger.on && finger.x === 200 && !finger.drag, finger);
   await touch(frame, 'touchend', { changed: [other], remaining: [] });
+  await frame.evaluate(() => sendMouse('mousedown'));
+  await touch(frame, 'touchstart', { changed: [primary], remaining: [primary] });
+  await touch(frame, 'touchend', { changed: [primary], remaining: [] });
+  await waitFrames(frame, 2);
+  const physical = await read();
+  check('T3l a mouse press works after touch and a new finger cannot interrupt it',
+    physical.held && physical.on && Math.abs(physical.x - 15) < 2, physical);
+  await frame.evaluate(() => sendMouse('mouseup'));
   await ctx.close();
 }
 

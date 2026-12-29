@@ -263,6 +263,8 @@ any change once a sprite exists, gravity is non-zero or a frame has run.
   A press supplies its own position. While tracking the pointer, refresh
   that position against the current canvas bounds before sprite hit tests.
   Read world coordinates using the current camera so the HUD stays fixed.
+  For sprite presses, keep each button's down point and camera origin.
+  Movement before the next frame changes hover without moving that press.
 - **A single touch drives the left-mouse counters**, so `mouse.x`,
   `mouse.presses()` and friends work on a phone without a sketch changing a
   line. Three things about the handlers are load-bearing, in order of how
@@ -279,6 +281,9 @@ any change once a sprite exists, gravity is non-zero or a frame has run.
   3. `touchend`/`touchcancel` are on `window`. Track the finger that started
      the press by its identifier. Release when that finger leaves `e.touches`,
      even if another finger remains. A second finger cannot take over the drag.
+     A touch canceled before its first frame never becomes a tap. On devices
+     with both a mouse and a touchscreen, the first to press keeps control
+     until release.
   Multi-touch is deliberately unmapped: every gesture that could stand in for
   a right-click needs a timing state machine that guesses wrong too often. So
   the four games that needed more than the mouse's left button — a right-click,

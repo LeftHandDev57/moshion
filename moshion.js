@@ -3819,8 +3819,8 @@
   // getSpriteAt(mouse.x, mouse.y), could never hit a HUD button once the
   // camera moved. The one point test both hit-test queries below share (it
   // was written out three times, and getSpriteAt's copy lacked the HUD case).
-  function _spriteNear(s, x, y, radius) {
-    if (s.screenSpace) { const o = _frameOrigin(); x -= o.x; y -= o.y; }
+  function _spriteNear(s, x, y, radius, origin) {
+    if (s.screenSpace) { const o = origin || _frameOrigin(); x -= o.x; y -= o.y; }
     if (s.shape === 'circle') { const m = s._centre(); return Math.hypot(x - m.x, y - m.y) <= s._colSize().w / 2 + radius; }
     const b = s._bounds();
     const nx = Math.max(b.l, Math.min(x, b.r));
@@ -3835,17 +3835,25 @@
   // what hovers()/hovered() compare against.
   const MOUSE_SPRITES_ = new Set();
   const MOUSE_SLOTS_ = ['_c', '_bl', '_bc', '_br'];
+  // A move, a camera change or another button can arrive before the next
+  // frame. Claim presses at their down points, keeping hover and drag live.
+  const MOUSE_DOWN_ = {};
+  function _pressButton(slot) {
+    if (MOUSE[slot] > 0) return;
+    MOUSE_DOWN_[slot] = { x: MOUSE.x, y: MOUSE.y, on: MOUSE._onCanvas, origin: _frameOrigin() };
+    MOUSE[slot] = 1;
+  }
   function _mouseOver(s) {
     return MOUSE._seen && MOUSE._onCanvas && !s._dead && _spriteNear(s, MOUSE.x, MOUSE.y, 0);
   }
   function _mouseOwns(s, slot) { return !!(s._mOwn && s._mOwn[slot]); }
   function _mouseClaim(s) {
-    const over = _mouseOver(s);
     for (const slot of MOUSE_SLOTS_) {
       const v = MOUSE[slot];
       if (v === 1 || v === -3) { // this button's press began since the last frame
         if (!s._mOwn) Object.defineProperty(s, '_mOwn', { value: {}, enumerable: false });
-        s._mOwn[slot] = over;
+        const down = MOUSE_DOWN_[slot];
+        s._mOwn[slot] = down.on && !s._dead && _spriteNear(s, down.x, down.y, 0, down.origin);
       }
     }
   }
@@ -6423,7 +6431,10 @@
       pointerX = null;
       MOUSE._onCanvas = false;
     };
+    // On hybrid devices the first input to press owns the pointer until
+    // release. In particular, a window mouseup cannot lift a held finger.
     CANVAS_.addEventListener('mousemove', (e) => {
+      if (touchId !== null) return;
       _pointerTo(e.clientX, e.clientY);
       // drag tracking (mouse.drag/dragging/drags/dragged): mark "moved while
       // held" this frame for whichever buttons are currently down —
@@ -6433,8 +6444,12 @@
       if (MOUSE._bc > 0) MOUSE._mvc = true;
       if (MOUSE._br > 0) MOUSE._mvr = true;
     });
-    CANVAS_.addEventListener('mouseenter', (e) => _pointerTo(e.clientX, e.clientY));
-    CANVAS_.addEventListener('mouseleave', _leaveCanvas);
+    CANVAS_.addEventListener('mouseenter', (e) => {
+      if (touchId === null) _pointerTo(e.clientX, e.clientY);
+    });
+    CANVAS_.addEventListener('mouseleave', () => {
+      if (touchId === null) _leaveCanvas();
+    });
     // scrollDelta: accumulate; zeroed once per frame in loop()'s sweep,
     // matching the reference API's postDraw reset (the reference implementation).
     CANVAS_.addEventListener('wheel', (e) => {
@@ -6442,11 +6457,12 @@
       MOUSE.scrollDelta.y += e.deltaY;
     });
     CANVAS_.addEventListener('mousedown', (e) => {
+      if (touchId !== null) return;
       _gestureUnlock(); // same reason as keydown above
       _pointerTo(e.clientX, e.clientY); // a press need not follow a move
-      if (!MOUSE._c || MOUSE._c < 0) MOUSE._c = 1;
+      _pressButton('_c');
       const b = MOUSE_BTN_[(e && e.button) || 0];
-      if (b && (!MOUSE[b] || MOUSE[b] < 0)) MOUSE[b] = 1;
+      if (b) _pressButton(b);
     });
     // A right-click on the canvas is a game's button, not the browser's.
     // Without this the browser's own menu opened over the sketch on every
@@ -6466,6 +6482,7 @@
       MOUSE[moved] = false;
     };
     window.addEventListener('mouseup', (e) => {
+      if (touchId !== null) return;
       _releaseButton('_c');
       const b = MOUSE_BTN_[(e && e.button) || 0];
       if (b) _releaseButton(b);
@@ -6500,7 +6517,7 @@
       // finger. Only the finger that began the press can move or end it.
       e.preventDefault();
       const t = e.changedTouches[0];
-      if (!t || touchId !== null) return;
+      if (!t || touchId !== null || MOUSE_SLOTS_.some(slot => MOUSE[slot] > 0)) return;
       touchId = t.identifier;
       _gestureUnlock(); // same reason as keydown/mousedown above
       // Position BEFORE the press counter, and not optional: a tap carries
@@ -6509,8 +6526,8 @@
       // would otherwise get the previous touch's spot, or (0, 0) on the very
       // first tap of the session.
       _pointerTo(t.clientX, t.clientY);
-      if (!MOUSE._c || MOUSE._c < 0) MOUSE._c = 1;
-      if (!MOUSE._bl || MOUSE._bl < 0) MOUSE._bl = 1;
+      _pressButton('_c');
+      _pressButton('_bl');
     }, { passive: false });
 
     CANVAS_.addEventListener('touchmove', (e) => {
@@ -6530,8 +6547,10 @@
       if (touchId === null || Array.from(e.touches).some(t => t.identifier === touchId)) return;
       touchId = null;
       // A tap entirely between frames still gets one frame to hit a sprite.
+      // Discard an unseen cancellation instead of turning it into a tap.
       pointerX = null;
-      if (MOUSE._bl !== 1 || e.type === 'touchcancel') MOUSE._onCanvas = false;
+      if (e.type === 'touchcancel' && MOUSE._bl === 1) MOUSE._c = MOUSE._bl = 0;
+      if (MOUSE._bl !== 1) MOUSE._onCanvas = false;
       _releaseButton('_c');
       _releaseButton('_bl');
     };

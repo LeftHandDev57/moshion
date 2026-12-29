@@ -15,13 +15,15 @@ try {
     const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
     const errors = captureErrors(page);
     const frame = await runSketch(page, srv.base, `
-      var target, presses = [], releases = 0;
+      var target, hud, presses = [], releases = 0, ownership;
       function setup() {
         new Canvas(400, 300);
         world.origin = '${origin}';
         camera.x = 500;
         camera.y = 200;
         target = new Sprite(600, ${origin === 'math' ? 260 : 140}, 20, 20, 'static');
+        hud = new Sprite(${origin === 'math' ? '-100, 60' : '100, 90'}, 20, 20, 'static');
+        hud.screenSpace = true;
       }
       function update() {
         if (mouse.presses()) presses.push({
@@ -29,6 +31,13 @@ try {
           hit: target.mouse.presses(), left: mouse.left, middle: mouse.center, right: mouse.right
         });
         if (target.mouse.released('left')) releases++;
+        if (mouse.presses('left') && mouse.presses('right')) {
+          ownership = {
+            left: target.mouse.presses('left'), right: hud.mouse.presses('right'),
+            wrong: hud.mouse.presses('left') || target.mouse.presses('right'),
+            hover: hud.mouse.hovering(), x: mouse.x
+          };
+        }
       }
     `);
     const math = origin === 'math';
@@ -98,6 +107,36 @@ try {
     await waitFrames(frame, 2);
     const end = await frame.evaluate(() => ({ on: mouse.isOnCanvas, left: mouse.drag(), middle: mouse.drag('middle') }));
     check(origin + ' leave persists and move + up between frames leaves no drag', !end.on && !end.left && !end.middle, end);
+
+    // Two different presses and a move in one frame. The live pointer ends
+    // over the HUD, while the left press began on the world sprite.
+    await frame.evaluate(() => {
+      camera.x = 500; camera.y = 200;
+      document.querySelector('canvas').style.cssText = 'position:absolute;left:30px;top:40px;width:200px;height:100px';
+      send('mousedown', 0, 180, 70);
+      send('mousemove', 0, 80, 70);
+      send('mousedown', 2, 80, 70);
+      camera.x += 40;
+    });
+    await waitFrames(frame, 2);
+    const owners = await frame.evaluate(() => ownership);
+    check(origin + ' each button belongs to its down target while hover follows the live pointer',
+      owners?.left && owners.right && !owners.wrong && owners.hover && owners.x === 440, owners);
+    await frame.evaluate(() => { send('mouseup', 0, 80, 70); send('mouseup', 2, 80, 70); });
+
+    // Let Chromium generate its own boundary events in the embedded runner.
+    const box = await frame.locator('canvas').boundingBox();
+    await page.mouse.move(box.x + 150, box.y + 30);
+    await page.mouse.down();
+    await frame.evaluate(() => { document.querySelector('canvas').style.left = '200px'; });
+    await waitFrames(frame, 2);
+    const left = await frame.evaluate(() => !mouse.isOnCanvas && mouse.pressing());
+    await frame.evaluate(() => { document.querySelector('canvas').style.left = '60px'; });
+    await waitFrames(frame, 2);
+    const back = await frame.evaluate(() => ({ on: mouse.isOnCanvas, x: mouse.x, drag: mouse.drag() }));
+    await page.mouse.up();
+    check(origin + ' native mouse re-enters after layout moves the canvas back under it',
+      left && back.on && Math.abs(back.x - 580) < 3 && !back.drag, { left, back });
     const errs = [...errors, ...await frameErrors(page)];
     check(origin + ' zero errors', !errs.length, errs);
     await page.close();
