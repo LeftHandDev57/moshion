@@ -60,6 +60,7 @@ bun tests/api-audit.spec.mjs      # engine: sizes, group cascade, colliders, mou
 bun tests/raycast.spec.mjs        # engine: world.rayCast
 bun tests/drawtop.spec.mjs        # engine: the drawTop() HUD hook
 bun tests/textlayer.spec.mjs      # engine: textLayer(n), text() among the sprites by layer
+bun tests/pointer.spec.mjs        # engine: presses, layout and camera changes in both origins
 bun tests/touch.spec.mjs          # engine: touch drives the mouse counters
 bun tests/focus.spec.mjs          # engine: losing focus releases held keys/buttons
 bun tests/clone-maxspeed.spec.mjs # engine: sprite.clone() and world.maxSpeed
@@ -259,6 +260,9 @@ any change once a sprite exists, gravity is non-zero or a frame has run.
   and scales one UP only when asked with `?fit=1` — opt-in, so the sandbox
   still shows a student's `new Canvas(200, 200)` at 200x200 rather than
   blowing it up. The homepage panel asks for it; sandbox and docs do not.
+  A press supplies its own position. While tracking the pointer, refresh
+  that position against the current canvas bounds before sprite hit tests.
+  Read world coordinates using the current camera so the HUD stays fixed.
 - **A single touch drives the left-mouse counters**, so `mouse.x`,
   `mouse.presses()` and friends work on a phone without a sketch changing a
   line. Three things about the handlers are load-bearing, in order of how
@@ -272,10 +276,9 @@ any change once a sprite exists, gravity is non-zero or a frame has run.
      sketch. Note `tests/touch.spec.mjs` asserts `defaultPrevented` rather
      than the replay: Playwright's touchscreen never emits it, so a
      press-counting check stays green with the `preventDefault()` deleted.
-  3. `touchend`/`touchcancel` are on `window` and bail while
-     `e.touches.length` is non-zero — a finger leaving the canvas, the OS
-     stealing the gesture, or a second finger lifting each used to leave the
-     press stuck down forever.
+  3. `touchend`/`touchcancel` are on `window`. Track the finger that started
+     the press by its identifier. Release when that finger leaves `e.touches`,
+     even if another finger remains. A second finger cannot take over the drag.
   Multi-touch is deliberately unmapped: every gesture that could stand in for
   a right-click needs a timing state machine that guesses wrong too often. So
   the four games that needed more than the mouse's left button — a right-click,

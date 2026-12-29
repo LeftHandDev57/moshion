@@ -222,6 +222,70 @@ const browser = await launch();
   const allUp = await state(frame);
   check('T3c lifting the last finger does end the press',
     allUp.releases === twoDown.releases + 1, JSON.stringify({ releases: allUp.releases }));
+
+  // Only the finger that started the press may move or end it. Identifier
+  // zero is valid, and the primary need not be first in changedTouches.
+  const primary = { id: 0, x: 60, y: 40 };
+  const other = { id: 7, x: 200, y: 100 };
+  const moved = { ...primary, x: 120 };
+  const read = () => frame.evaluate(() => ({
+    x: Math.round(mouse.x), held: mouse.pressing('left'), drag: mouse.drag(),
+    on: mouse.isOnCanvas, presses, releases,
+  }));
+  await touch(frame, 'touchstart', { changed: [primary], remaining: [primary] });
+  await touch(frame, 'touchstart', { changed: [other], remaining: [primary, other] });
+  await touch(frame, 'touchmove', { changed: [other], remaining: [primary, other] });
+  await waitFrames(frame, 2);
+  const ignored = await read();
+  check('T3d a second finger cannot aim, press again or start a drag',
+    ignored.x === 60 && ignored.held && ignored.on && !ignored.drag && ignored.presses === allUp.presses + 1, ignored);
+  await touch(frame, 'touchmove', { changed: [other, moved], remaining: [moved, other] });
+  await waitFrames(frame, 2);
+  const dragged = await read();
+  check('T3e a batched move follows the primary finger', dragged.x === 120 && dragged.drag === 1, dragged);
+  await touch(frame, 'touchcancel', { changed: [moved], remaining: [other] });
+  await touch(frame, 'touchmove', { changed: [other], remaining: [other] });
+  await waitFrames(frame, 2);
+  const ended = await read();
+  check('T3f primary cancellation releases once and the remaining finger cannot take over',
+    ended.releases === ignored.releases + 1 && !ended.held && !ended.on && !ended.drag && ended.x === 120, ended);
+  await touch(frame, 'touchend', { changed: [other], remaining: [] });
+  await touch(frame, 'touchstart', { changed: [primary], remaining: [primary] });
+  await waitFrames(frame, 2);
+  await frame.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await touch(frame, 'touchmove', { changed: [moved], remaining: [moved] });
+  await waitFrames(frame, 2);
+  const blurred = await read();
+  check('T3g blur forgets the touch and ignores late movement',
+    !blurred.held && !blurred.on && blurred.x === 60 && blurred.releases === ended.releases + 1, blurred);
+  await touch(frame, 'touchstart', { changed: [other], remaining: [other] });
+  await waitFrames(frame, 2);
+  const fresh = await read();
+  check('T3h a fresh touch works after blur', fresh.held && fresh.on && fresh.x === 200, fresh);
+  await touch(frame, 'touchstart', { changed: [primary], remaining: [other, primary] });
+  await touch(frame, 'touchend', { changed: [other], remaining: [primary] });
+  await waitFrames(frame, 2);
+  const lifted = await read();
+  check('T3i lifting the primary also releases with another finger down',
+    !lifted.held && !lifted.on && lifted.x === 200 && lifted.releases === fresh.releases + 1, lifted);
+  await touch(frame, 'touchend', { changed: [primary], remaining: [] });
+
+  // A touchmove still targets the canvas after the finger slides outside.
+  const outside = await frame.evaluate(([fn, a, b]) => {
+    const dispatch = eval(fn);
+    const off = { ...a, x: -10 };
+    dispatch('touchstart', { changed: [a], remaining: [a] });
+    dispatch('touchmove', { changed: [off], remaining: [off] });
+    const heldOutside = mouse.pressing() && !mouse.isOnCanvas && mouse.x < 0;
+    dispatch('touchcancel', { changed: [off], remaining: [] });
+    dispatch('touchstart', { changed: [b], remaining: [b] });
+    return heldOutside;
+  }, [TOUCH_FN, primary, other]);
+  await waitFrames(frame, 2);
+  const restarted = await read();
+  check('T3j an off-canvas move stays held until cancel and cannot start a drag on the next touch',
+    outside && restarted.held && restarted.on && restarted.x === 200 && !restarted.drag, restarted);
+  await touch(frame, 'touchend', { changed: [other], remaining: [] });
   await ctx.close();
 }
 
@@ -230,8 +294,8 @@ const browser = await launch();
 // a phone is exactly where that happens — so touch has to divide by the
 // displayed scale the same way the mouse does, or every tap lands short.
 {
-  const small = 'function setup(){ new Canvas(300,200); tx=-1; ty=-1; }'
-    + ' function update(){ if (mouse.presses()) { tx = mouse.x; ty = mouse.y; } }'
+  const small = 'function setup(){ new Canvas(300,200); tx=-1; ty=-1; hits=0; btn=new Sprite(240,150,30,30,"static"); }'
+    + ' function update(){ if (mouse.presses()) { tx = mouse.x; ty = mouse.y; } if (btn.mouse.presses()) hits++; }'
     + ' function draw(){ background("#111"); }';
   const code = Buffer.from(small, 'utf8').toString('base64url');
   const ctx = await browser.newContext({ viewport: { width: 500, height: 500 }, hasTouch: true });
@@ -250,15 +314,21 @@ const browser = await launch();
   });
   const aim = { x: 240, y: 150 };
   if (f) {
-    await f.evaluate(([fn, t, p]) => eval(fn)(t, p), [TOUCH_FN, 'touchstart', { changed: [{ id: 1, ...aim }], remaining: [{ id: 1, ...aim }] }]);
+    await f.evaluate(([fn, point]) => {
+      const dispatch = eval(fn);
+      dispatch('touchstart', { changed: [point], remaining: [point] });
+      dispatch('touchend', { changed: [point], remaining: [] });
+    }, [TOUCH_FN, { id: 1, ...aim }]);
     await page.waitForTimeout(250);
   }
-  const read = f && await f.evaluate(() => ({ x: +tx.toFixed(1), y: +ty.toFixed(1) }));
+  const read = f && await f.evaluate(() => ({ x: +tx.toFixed(1), y: +ty.toFixed(1), hits, on: mouse.isOnCanvas }));
   check('T4a the canvas really is scaled down in a 150px frame', !!scale && scale < 0.6,
     'scale ' + scale);
   check('T4b a tap on the scaled canvas maps back to sketch coordinates',
     !!read && Math.abs(read.x - aim.x) < 3 && Math.abs(read.y - aim.y) < 3,
     JSON.stringify({ tappedAt: aim, sketchRead: read, scale }));
+  check('T4c a tap between frames hits the sprite once and leaves no hover',
+    !!read && read.hits === 1 && !read.on, read);
   await ctx.close();
 }
 

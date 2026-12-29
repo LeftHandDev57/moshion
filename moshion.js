@@ -107,7 +107,12 @@
   // released before a frame could count it. Every release path uses this.
   function _releasedState(v, threshold) { return v >= threshold ? -2 : v > 1 ? -1 : -3; }
   const MOUSE = {
-    x: 0, y: 0, _c: 0, _bl: 0, _bc: 0, _br: 0, _seen: false,
+    // Store the point in the fixed frame. A sketch can move the camera
+    // and read the world point again in the very same update().
+    canvasX: 0, canvasY: 0,
+    get x() { return this._seen ? this.canvasX + _frameOrigin().x : 0; },
+    get y() { return this._seen ? this.canvasY + _frameOrigin().y : 0; },
+    _c: 0, _bl: 0, _bc: 0, _br: 0, _seen: false,
     _onCanvas: false,
     scrollDelta: { x: 0, y: 0 },
     // drag counters (see mouse.drag/dragging/drags/dragged) and the
@@ -221,7 +226,7 @@
     // same cursor in SCREEN pixels, which is what a fixed HUD needs: without
     // it, a HUD button hit-tested against mouse.x starts answering wrong the
     // moment the camera moves, and nothing errors.
-    get canvasPos() { const o = _frameOrigin(); return { x: MOUSE.x - o.x, y: MOUSE.y - o.y }; },
+    get canvasPos() { return { x: MOUSE.canvasX, y: MOUSE.canvasY }; },
     // Boolean, matching mouse.pressing() as taught in 6.7.3/6.7.8 (used as
     // `if (!mouse.pressing())` in the drag-and-drop lesson).
     //
@@ -243,9 +248,6 @@
     },
     // Same alias relationship as kb.releases() above (the reference implementation).
     releases: (b) => mouse.released(b),
-    // True once the browser has reported the cursor inside the canvas and
-    // stays true until a mouseleave — tracked by the two listeners in
-    // start(). The reference API exposes the same name (mouse.isOnCanvas).
     get isOnCanvas() { return MOUSE._onCanvas; },
     // CSS cursor on the canvas element itself — the reference API's mouse.cursor
     // (the reference implementation) reads/writes $.canvas.style.cursor directly.
@@ -1743,7 +1745,7 @@
     // Returns null when the target is unusable, so callers can bail.
     _target(x, y, third) {
       if (x !== null && typeof x === 'object') {
-        // The cursor sits at (0,0) until the browser reports a mousemove, so
+        // The cursor sits at (0,0) until the browser reports a position, so
         // `sprite.attractTo(mouse)` on a sketch nobody has touched yet hauls
         // the sprite into the top-left corner. The reference API guards this with
         // mouse.isActive (the reference implementation); no target is better than a wrong one.
@@ -6404,27 +6406,25 @@
     // offset by the displayed scale so mouse.x/y stay in sketch pixels; at 1:1
     // (r.width === CANVAS_.width) this is a no-op. Shared by the mouse and
     // touch handlers below so the two can never drift apart.
+    let pointerX = null, pointerY, touchId = null;
     const _pointerTo = (clientX, clientY) => {
+      pointerX = clientX;
+      pointerY = clientY;
       const r = CANVAS_.getBoundingClientRect();
-      const sx = r.width ? CANVAS_.width / r.width : 1;
-      const sy = r.height ? CANVAS_.height / r.height : 1;
-      if (ORIGIN_ === 'math') {
-        // Pixel -> centred, y-up world point (the inverse of _toPixel).
-        MOUSE.x = (clientX - r.left) * sx - W_ / 2 + camera.x;
-        MOUSE.y = H_ / 2 - (clientY - r.top) * sy + camera.y;
-      } else {
-        MOUSE.x = (clientX - r.left) * sx + _camLeft();
-        MOUSE.y = (clientY - r.top) * sy + _camTop();
-      }
+      const dx = clientX - r.left, dy = clientY - r.top;
+      MOUSE._onCanvas = dx >= 0 && dx < r.width && dy >= 0 && dy < r.height;
+      const x = dx * (r.width ? CANVAS_.width / r.width : 1);
+      const y = dy * (r.height ? CANVAS_.height / r.height : 1);
+      MOUSE.canvasX = ORIGIN_ === 'math' ? x - W_ / 2 : x;
+      MOUSE.canvasY = ORIGIN_ === 'math' ? H_ / 2 - y : y;
       MOUSE._seen = true;
+    };
+    const _leaveCanvas = () => {
+      pointerX = null;
+      MOUSE._onCanvas = false;
     };
     CANVAS_.addEventListener('mousemove', (e) => {
       _pointerTo(e.clientX, e.clientY);
-      // A mousemove on the canvas IS the cursor being over the canvas. Relying
-      // on mouseenter alone left isOnCanvas false for a cursor already inside
-      // the element when the sketch started (no enter event is ever fired for
-      // that), and for any environment that reports movement without enter.
-      MOUSE._onCanvas = true;
       // drag tracking (mouse.drag/dragging/drags/dragged): mark "moved while
       // held" this frame for whichever buttons are currently down —
       // The reference API's onpointermove (the reference implementation). Consumed and cleared
@@ -6433,11 +6433,8 @@
       if (MOUSE._bc > 0) MOUSE._mvc = true;
       if (MOUSE._br > 0) MOUSE._mvr = true;
     });
-    // isOnCanvas (mouse, SPEC-surface #6): plain boundary tracking, distinct
-    // from _seen (which only ever turns on, the first time a mousemove is
-    // seen at all — the reference implementation keeps the same two flags separate).
-    CANVAS_.addEventListener('mouseenter', () => { MOUSE._onCanvas = true; });
-    CANVAS_.addEventListener('mouseleave', () => { MOUSE._onCanvas = false; });
+    CANVAS_.addEventListener('mouseenter', (e) => _pointerTo(e.clientX, e.clientY));
+    CANVAS_.addEventListener('mouseleave', _leaveCanvas);
     // scrollDelta: accumulate; zeroed once per frame in loop()'s sweep,
     // matching the reference API's postDraw reset (the reference implementation).
     CANVAS_.addEventListener('wheel', (e) => {
@@ -6446,6 +6443,7 @@
     });
     CANVAS_.addEventListener('mousedown', (e) => {
       _gestureUnlock(); // same reason as keydown above
+      _pointerTo(e.clientX, e.clientY); // a press need not follow a move
       if (!MOUSE._c || MOUSE._c < 0) MOUSE._c = 1;
       const b = MOUSE_BTN_[(e && e.button) || 0];
       if (b && (!MOUSE[b] || MOUSE[b] < 0)) MOUSE[b] = 1;
@@ -6455,19 +6453,22 @@
     // right-click, so mouse.presses('right') was there but unusable in a
     // game (shCode #127). Only the canvas: the rest of the page keeps its menu.
     CANVAS_.addEventListener('contextmenu', (e) => { if (e && e.preventDefault) e.preventDefault(); });
+    const dragSlots = { _bl: ['_dl', '_mvl'], _bc: ['_dc', '_mvc'], _br: ['_dr', '_mvr'] };
+    const _releaseButton = (slot) => {
+      // A window event can belong to a press outside the canvas. Releasing
+      // an idle counter would manufacture a press and release in one frame.
+      if (MOUSE[slot] > 0) MOUSE[slot] = _releasedState(MOUSE[slot], mouse.holdThreshold);
+      if (!dragSlots[slot]) return; // the any-button counter has no drag
+      const [drag, moved] = dragSlots[slot];
+      if (MOUSE[drag] > 0) MOUSE[drag] = -1; // drags have no hold threshold
+      // A move and release can arrive between frames. Don't start a drag
+      // after release or carry that move into another press.
+      MOUSE[moved] = false;
+    };
     window.addEventListener('mouseup', (e) => {
-      // Only a button that is down can come up. mouseup is on window, so a
-      // click that started anywhere else in the frame also lands here, and
-      // releasing an idle counter read as a full press-and-release
-      // (presses() true) with no press on the canvas at all.
-      if (MOUSE._c > 0) MOUSE._c = _releasedState(MOUSE._c, mouse.holdThreshold);
+      _releaseButton('_c');
       const b = MOUSE_BTN_[(e && e.button) || 0];
-      if (b && MOUSE[b] > 0) MOUSE[b] = _releasedState(MOUSE[b], mouse.holdThreshold);
-      // drag release: a flat -1 (the reference implementation), not the holdThreshold
-      // split press/release above uses — a drag has no "held past
-      // threshold" distinction of its own.
-      const dragSlot = b === '_bl' ? '_dl' : b === '_bc' ? '_dc' : b === '_br' ? '_dr' : null;
-      if (dragSlot && MOUSE[dragSlot] > 0) MOUSE[dragSlot] = -1;
+      if (b) _releaseButton(b);
     });
     // A key or button still down when the sketch loses focus (a click on the
     // editor, Alt-Tab) sends its keyup/mouseup to another window, never here,
@@ -6476,12 +6477,9 @@
     // seemed to work (shCode issue #78). Losing focus releases everything,
     // through the same release states a real keyup/mouseup gives.
     window.addEventListener('blur', () => {
+      if (touchId !== null) { touchId = null; _leaveCanvas(); }
       for (const k in KEYS_) if (KEYS_[k] > 0) _releaseKey(k);
-      for (const slot of ['_c', '_bl', '_bc', '_br']) {
-        const v = MOUSE[slot];
-        if (v > 0) MOUSE[slot] = _releasedState(v, mouse.holdThreshold);
-      }
-      for (const slot of ['_dl', '_dc', '_dr']) if (MOUSE[slot] > 0) MOUSE[slot] = -1;
+      for (const slot of MOUSE_SLOTS_) _releaseButton(slot);
     });
 
     // ---- touch ----------------------------------------------------------
@@ -6497,11 +6495,13 @@
     // button to be, and every gesture that could stand in for a right-click
     // (two-finger tap, long press) needs a timing state machine that guesses
     // wrong often enough to be worse than not offering it.
-    const _touchAt = (e) => (e.changedTouches && e.changedTouches[0]) || null;
-
     CANVAS_.addEventListener('touchstart', (e) => {
-      const t = _touchAt(e);
-      if (!t) return;
+      // Suppress scrolling and synthetic mouse replay even for a second
+      // finger. Only the finger that began the press can move or end it.
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      if (!t || touchId !== null) return;
+      touchId = t.identifier;
       _gestureUnlock(); // same reason as keydown/mousedown above
       // Position BEFORE the press counter, and not optional: a tap carries
       // its position and its press in the same event — there is no hover
@@ -6509,23 +6509,16 @@
       // would otherwise get the previous touch's spot, or (0, 0) on the very
       // first tap of the session.
       _pointerTo(t.clientX, t.clientY);
-      MOUSE._onCanvas = true;
       if (!MOUSE._c || MOUSE._c < 0) MOUSE._c = 1;
       if (!MOUSE._bl || MOUSE._bl < 0) MOUSE._bl = 1;
-      // Without this the browser replays the whole gesture as synthetic
-      // mousedown/mouseup about 300ms later — pressing everything a second
-      // time — and scrolls or zooms the page out from under the sketch.
-      // Needs the explicit passive:false to be allowed to.
-      e.preventDefault();
     }, { passive: false });
 
     CANVAS_.addEventListener('touchmove', (e) => {
-      const t = _touchAt(e);
+      e.preventDefault();
+      const t = Array.from(e.changedTouches).find(t => t.identifier === touchId);
       if (!t) return;
       _pointerTo(t.clientX, t.clientY);
-      MOUSE._onCanvas = true;
       if (MOUSE._bl > 0) MOUSE._mvl = true; // drag tracking, as for the mouse
-      e.preventDefault();
     }, { passive: false });
 
     // On window, matching mouseup: a finger that slides off the canvas before
@@ -6534,12 +6527,13 @@
     // (the OS took the gesture away — a call came in, the gesture became a
     // system swipe); not handling it was the other way to get stuck holding.
     const _endTouch = (e) => {
-      // A lift with fingers still down is not the end of the gesture.
-      if (e && e.touches && e.touches.length) return;
-      // As for mouseup: a finger that never touched the canvas releases nothing.
-      if (MOUSE._c > 0) MOUSE._c = _releasedState(MOUSE._c, mouse.holdThreshold);
-      if (MOUSE._bl > 0) MOUSE._bl = _releasedState(MOUSE._bl, mouse.holdThreshold);
-      if (MOUSE._dl > 0) MOUSE._dl = -1; // flat -1, as in the mouseup handler
+      if (touchId === null || Array.from(e.touches).some(t => t.identifier === touchId)) return;
+      touchId = null;
+      // A tap entirely between frames still gets one frame to hit a sprite.
+      pointerX = null;
+      if (MOUSE._bl !== 1 || e.type === 'touchcancel') MOUSE._onCanvas = false;
+      _releaseButton('_c');
+      _releaseButton('_bl');
     };
     window.addEventListener('touchend', _endTouch);
     window.addEventListener('touchcancel', _endTouch);
@@ -6595,6 +6589,9 @@
     function runFrame(step, isLast) {
       FRAME_++;
       GAME_MS_ += step * 1000; // syncTimer's clock: moves only while frames run
+      // Layout can change under a stationary pointer. Refresh before hit
+      // testing, without manufacturing movement or a drag.
+      if (pointerX !== null) _pointerTo(pointerX, pointerY);
       _spriteMouseFrameStart(); // sprite.mouse: who a press that just began belongs to
 
       // text() under textLayer(n) is queued from here until render(): in
@@ -6662,6 +6659,7 @@
       // negative (just-released) state is visible for exactly one frame
       // then decays to 0; a positive (held) state keeps counting up.
       _spriteMouseFrameEnd(); // sprite.mouse: hovered this frame? (for hovers()/hovered())
+      if (pointerX === null) MOUSE._onCanvas = false; // finished a same-frame tap
       for (const k in KEYS_) {
         if (KEYS_[k] < 0) KEYS_[k] = 0;
         else if (KEYS_[k] > 0) KEYS_[k]++;
@@ -6675,7 +6673,7 @@
       // drag counters: increment while this button was moved-while-held
       // this frame (flag set by the mousemove handler above), else decay
       // like every other counter here — the reference implementation.
-      for (const [dragSlot, moveFlag] of [['_dl', '_mvl'], ['_dc', '_mvc'], ['_dr', '_mvr']]) {
+      for (const [dragSlot, moveFlag] of Object.values(dragSlots)) {
         if (MOUSE[moveFlag]) { MOUSE[dragSlot]++; MOUSE[moveFlag] = false; }
         else if (MOUSE[dragSlot] < 0) MOUSE[dragSlot] = 0;
       }

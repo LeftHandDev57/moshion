@@ -139,6 +139,15 @@ for (const g of ['portal', 'asteroids', 'platformer', 'ray-siege']) {
   const { ctx, page, frame, errors } = await boot('platformer', true);
   const x0 = await frame.evaluate(() => player.x);
   await hold(frame, 76 + 30, 254 + 19); // move-right button
+  const stillRight = await frame.evaluate((fn) => {
+    const dispatch = eval(fn);
+    const right = { id: 1, x: 106, y: 273 }, left = { id: 2, x: 38, y: 273 };
+    dispatch('touchstart', { changed: [left], remaining: [right, left] });
+    const held = btnHeld('moveR') && !btnHeld('moveL');
+    dispatch('touchcancel', { changed: [left], remaining: [right] });
+    return held && btnHeld('moveR');
+  }, TOUCH_FN);
+  check('C4 a second finger on move-left and its cancellation leave move-right held', stillRight, stillRight);
   await waitFrames(frame, 20);
   const x1 = await frame.evaluate(() => player.x);
   await release(frame, 76 + 30, 254 + 19);
