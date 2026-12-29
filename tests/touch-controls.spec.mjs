@@ -137,15 +137,18 @@ for (const g of ['portal', 'asteroids', 'platformer', 'ray-siege']) {
 // same as the keyboard path).
 {
   const { ctx, page, frame, errors } = await boot('platformer', true);
-  const canceled = await frame.evaluate((fn) => {
-    const dispatch = eval(fn);
-    const jump = { id: 0, x: 422, y: 273 };
-    dispatch('touchstart', { changed: [jump], remaining: [jump] });
-    dispatch('touchcancel', { changed: [jump], remaining: [] });
-    return { tapped: btnTapped('jump'), held: btnHeld('jump'), left: mouse.presses('left') };
-  }, TOUCH_FN);
-  check('C4 a touch canceled before the first frame cannot trigger jump',
-    !canceled.tapped && !canceled.held && !canceled.left, canceled);
+  for (const blur of [false, true]) {
+    const canceled = await frame.evaluate(([fn, blur]) => {
+      const dispatch = eval(fn);
+      const jump = { id: 0, x: 422, y: 273 };
+      dispatch('touchstart', { changed: [jump], remaining: [jump] });
+      if (blur) window.dispatchEvent(new Event('blur'));
+      dispatch('touchcancel', { changed: [jump], remaining: [] });
+      return { tapped: btnTapped('jump'), held: btnHeld('jump'), left: mouse.presses('left') };
+    }, [TOUCH_FN, blur]);
+    check('C4 a touch canceled before the first frame cannot trigger jump (blur=' + blur + ')',
+      !canceled.tapped && !canceled.held && !canceled.left, canceled);
+  }
   const x0 = await frame.evaluate(() => player.x);
   await hold(frame, 76 + 30, 254 + 19); // move-right button
   const stillRight = await frame.evaluate((fn) => {

@@ -6487,6 +6487,14 @@
       const b = MOUSE_BTN_[(e && e.button) || 0];
       if (b) _releaseButton(b);
     });
+    const _clearTouch = (canceled) => {
+      touchId = null;
+      pointerX = null;
+      // A quick tap gets a frame to hit a sprite. A cancellation before
+      // that frame, including blur before touchcancel, must not fire a tap.
+      if (canceled && MOUSE._bl === 1) MOUSE._c = MOUSE._bl = 0;
+      if (MOUSE._bl !== 1) MOUSE._onCanvas = false;
+    };
     // A key or button still down when the sketch loses focus (a click on the
     // editor, Alt-Tab) sends its keyup/mouseup to another window, never here,
     // so it stayed "held" for good: kb.pressing('a') true forever, the player
@@ -6494,7 +6502,7 @@
     // seemed to work (shCode issue #78). Losing focus releases everything,
     // through the same release states a real keyup/mouseup gives.
     window.addEventListener('blur', () => {
-      if (touchId !== null) { touchId = null; _leaveCanvas(); }
+      if (touchId !== null) _clearTouch(true);
       for (const k in KEYS_) if (KEYS_[k] > 0) _releaseKey(k);
       for (const slot of MOUSE_SLOTS_) _releaseButton(slot);
     });
@@ -6540,17 +6548,10 @@
 
     // On window, matching mouseup: a finger that slides off the canvas before
     // it lifts still has to end the press, or the sketch is left holding it
-    // forever. touchcancel is the same event as far as a sketch is concerned
-    // (the OS took the gesture away — a call came in, the gesture became a
-    // system swipe); not handling it was the other way to get stuck holding.
+    // forever. Cancellation also releases a press the sketch has seen.
     const _endTouch = (e) => {
       if (touchId === null || Array.from(e.touches).some(t => t.identifier === touchId)) return;
-      touchId = null;
-      // A tap entirely between frames still gets one frame to hit a sprite.
-      // Discard an unseen cancellation instead of turning it into a tap.
-      pointerX = null;
-      if (e.type === 'touchcancel' && MOUSE._bl === 1) MOUSE._c = MOUSE._bl = 0;
-      if (MOUSE._bl !== 1) MOUSE._onCanvas = false;
+      _clearTouch(e.type === 'touchcancel');
       _releaseButton('_c');
       _releaseButton('_bl');
     };
