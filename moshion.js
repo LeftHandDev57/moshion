@@ -5387,21 +5387,34 @@
       a[o] = d[o] * al; a[o + 1] = d[o + 1] * al; a[o + 2] = d[o + 2] * al; a[o + 3] = d[o + 3];
     }
     const win = 2 * r + 1;
-    const pass = (src, dst, count, stride, lines, lineStride) => {
-      for (let line = 0; line < lines; line++) {
-        const base = line * lineStride;
-        for (let c = 0; c < 4; c++) {
-          let sum = 0;
-          for (let i = -r; i <= r; i++) sum += src[base + Math.min(count - 1, Math.max(0, i)) * stride + c];
-          for (let i = 0; i < count; i++) {
-            dst[base + i * stride + c] = sum / win;
-            sum += src[base + Math.min(count - 1, i + r + 1) * stride + c] - src[base + Math.max(0, i - r) * stride + c];
-          }
+    const rowSize = w * 4;
+    for (let y = 0; y < h; y++) {
+      const row = y * rowSize;
+      for (let c = 0; c < 4; c++) {
+        let sum = 0;
+        for (let x = -r; x <= r; x++) sum += a[row + Math.min(w - 1, Math.max(0, x)) * 4 + c];
+        for (let x = 0; x < w; x++) {
+          b[row + x * 4 + c] = sum / win;
+          sum += a[row + Math.min(w - 1, x + r + 1) * 4 + c] - a[row + Math.max(0, x - r) * 4 + c];
         }
       }
-    };
-    pass(a, b, w, 4, h, w * 4);
-    pass(b, a, h, w * 4, w, 4);
+    }
+    // A running sum per column and channel keeps the vertical window while reading contiguous rows.
+    // JS numbers were used for the old column sums, so keep their precision in this array too.
+    const sums = new Float64Array(rowSize);
+    for (let y = -r; y <= r; y++) {
+      const row = Math.min(h - 1, Math.max(0, y)) * rowSize;
+      for (let i = 0; i < rowSize; i++) sums[i] += b[row + i];
+    }
+    for (let y = 0; y < h; y++) {
+      const row = y * rowSize;
+      const enter = Math.min(h - 1, y + r + 1) * rowSize;
+      const leave = Math.max(0, y - r) * rowSize;
+      for (let i = 0; i < rowSize; i++) {
+        a[row + i] = sums[i] / win;
+        sums[i] += b[enter + i] - b[leave + i];
+      }
+    }
     for (let i = 0; i < n; i++) {
       const o = i * 4, al = a[o + 3] / 255;
       d[o + 3] = Math.round(a[o + 3]);
