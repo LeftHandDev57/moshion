@@ -5380,33 +5380,68 @@
   // One box blur (a sliding window, so the cost does not grow with the radius) along the rows and then
   // down the columns, on premultiplied colour so a see-through edge does not darken, edges repeated.
   function _boxBlur(d, w, h, r) {
-    const n = w * h;
-    let a = new Float32Array(n * 4), b = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) {
-      const o = i * 4, al = d[o + 3] / 255;
-      a[o] = d[o] * al; a[o + 1] = d[o + 1] * al; a[o + 2] = d[o + 2] * al; a[o + 3] = d[o + 3];
+    const win = 2 * r + 1, rowSize = w * 4;
+    // Only the horizontal result needs a full image. Reuse one row for the
+    // premultiplied input and, later, the vertically blurred output.
+    const row = new Float32Array(rowSize);
+    const horizontal = new Float32Array(h * rowSize);
+    for (let y = 0; y < h; y++) {
+      const base = y * rowSize;
+      for (let i = 0; i < rowSize; i += 4) {
+        const o = base + i, opacity = d[o + 3] / 255;
+        row[i] = d[o] * opacity;
+        row[i + 1] = d[o + 1] * opacity;
+        row[i + 2] = d[o + 2] * opacity;
+        row[i + 3] = d[o + 3];
+      }
+      // All four channels share the same two window edges.
+      let red = 0, green = 0, blue = 0, alpha = 0;
+      for (let x = -r; x <= r; x++) {
+        const i = Math.min(w - 1, Math.max(0, x)) * 4;
+        red += row[i];
+        green += row[i + 1];
+        blue += row[i + 2];
+        alpha += row[i + 3];
+      }
+      for (let x = 0; x < w; x++) {
+        const o = base + x * 4;
+        horizontal[o] = red / win;
+        horizontal[o + 1] = green / win;
+        horizontal[o + 2] = blue / win;
+        horizontal[o + 3] = alpha / win;
+        const enter = Math.min(w - 1, x + r + 1) * 4;
+        const leave = Math.max(0, x - r) * 4;
+        red += row[enter] - row[leave];
+        green += row[enter + 1] - row[leave + 1];
+        blue += row[enter + 2] - row[leave + 2];
+        alpha += row[enter + 3] - row[leave + 3];
+      }
     }
-    const win = 2 * r + 1;
-    const pass = (src, dst, count, stride, lines, lineStride) => {
-      for (let line = 0; line < lines; line++) {
-        const base = line * lineStride;
-        for (let c = 0; c < 4; c++) {
-          let sum = 0;
-          for (let i = -r; i <= r; i++) sum += src[base + Math.min(count - 1, Math.max(0, i)) * stride + c];
-          for (let i = 0; i < count; i++) {
-            dst[base + i * stride + c] = sum / win;
-            sum += src[base + Math.min(count - 1, i + r + 1) * stride + c] - src[base + Math.max(0, i - r) * stride + c];
-          }
+    // Read contiguous rows and retain the precision of the original JS sums.
+    const sums = new Float64Array(rowSize);
+    for (let y = -r; y <= r; y++) {
+      const base = Math.min(h - 1, Math.max(0, y)) * rowSize;
+      for (let i = 0; i < rowSize; i++) sums[i] += horizontal[base + i];
+    }
+    for (let y = 0; y < h; y++) {
+      const base = y * rowSize;
+      const enter = Math.min(h - 1, y + r + 1) * rowSize;
+      const leave = Math.max(0, y - r) * rowSize;
+      for (let i = 0; i < rowSize; i++) {
+        row[i] = sums[i] / win;
+        sums[i] += horizontal[enter + i] - horizontal[leave + i];
+      }
+      for (let i = 0; i < rowSize; i += 4) {
+        const o = base + i, alpha = row[i + 3] / 255;
+        d[o + 3] = Math.round(row[i + 3]);
+        if (alpha > 0) {
+          d[o] = Math.round(row[i] / alpha);
+          d[o + 1] = Math.round(row[i + 1] / alpha);
+          d[o + 2] = Math.round(row[i + 2] / alpha);
+        } else {
+          d[o] = d[o + 1] = d[o + 2] = 0;
         }
       }
-    };
-    pass(a, b, w, 4, h, w * 4);
-    pass(b, a, h, w * 4, w, 4);
-    for (let i = 0; i < n; i++) {
-      const o = i * 4, al = a[o + 3] / 255;
-      d[o + 3] = Math.round(a[o + 3]);
-      if (al > 0) { d[o] = Math.round(a[o] / al); d[o + 1] = Math.round(a[o + 1] / al); d[o + 2] = Math.round(a[o + 2] / al); }
-      else { d[o] = d[o + 1] = d[o + 2] = 0; }
     }
   }
 
