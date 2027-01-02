@@ -122,6 +122,24 @@ const BLOCKS = (mode, amount) => `
   check('BLUR: a corner of the square is dimmer than its edge (it is blurred both ways)', corner[0] < edge[0], { corner, edge });
   await done('BLUR', t);
 }
+// A radius larger than either dimension repeats both end pixels. With
+// premultiplied colours the transparent end contributes no blue or black.
+for (const [w, h] of [[3, 1], [1, 3]]) {
+  const t = await run(`
+    function setup() { new Canvas(${w}, ${h}); }
+    function draw() {
+      const pixels = new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0]);
+      const ctx = document.querySelector('canvas').getContext('2d');
+      ctx.putImageData(new ImageData(pixels, ${w}, ${h}), 0, 0);
+    }
+    function drawTop() { filter(BLUR, 4); }
+  `, 3);
+  // The nine samples contain 5, 4 or 3 opaque reds and one half-opaque green.
+  const want = [[232, 23, 0, 156], [227, 28, 0, 128], [218, 37, 0, 99]];
+  const got = await Promise.all(want.map((_, i) => px(t, i % w, Math.floor(i / w))));
+  check(`BLUR: repeated edges and alpha on ${w}x${h}`, got.every((p, i) => near(p, want[i], 2)), got);
+  await done(`BLUR ${w}x${h}`, t);
+}
 {
   const t = await run(`
     function setup() { new Canvas(60, 60); }
